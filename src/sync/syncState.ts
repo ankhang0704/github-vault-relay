@@ -14,7 +14,8 @@ export const CURRENT_STATE_VERSION = 1;
 
 /** Identifies the repository and branch that a baseline belongs to. */
 export function getSyncTarget(connection: { owner: string; repo: string; branch: string }): string {
-  return `${connection.owner}/${connection.repo}@${connection.branch || "main"}`;
+  // GitHub ignores case in owner and repository names, but not in branch names
+  return `${`${connection.owner}/${connection.repo}`.toLowerCase()}@${connection.branch || "main"}`;
 }
 
 /**
@@ -73,6 +74,7 @@ export function deserializeState(jsonStr: string): SyncStateData {
         ? Date.parse(rec.lastSyncedAt) || undefined
         : undefined;
 
+    const target = typeof rec.target === "string" ? rec.target : undefined;
     const manualSyncTarget = typeof rec.manualSyncTarget === "string" ? rec.manualSyncTarget : undefined;
 
     const files: Record<string, import("./syncTypes").FileSyncStateEntry> = {};
@@ -100,6 +102,7 @@ export function deserializeState(jsonStr: string): SyncStateData {
       version,
       lastSyncedCommitSha,
       lastSyncedAt,
+      ...(target ? { target } : {}),
       ...(manualSyncTarget ? { manualSyncTarget } : {}),
       files,
     };

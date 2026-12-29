@@ -454,7 +454,7 @@ export class ConflictManager {
       }
 
       // Update baseline in state
-      const state = await StorageManager.loadState(this.app);
+      const state = await StorageManager.loadStateFor(this.app, this.settings);
       state.files[record.path] = {
         localSha: expectedLocalSha,
         remoteSha: record.remoteSha,
@@ -588,7 +588,7 @@ export class ConflictManager {
       }
 
       // Update baseline state for local note
-      const state = await StorageManager.loadState(this.app);
+      const state = await StorageManager.loadStateFor(this.app, this.settings);
       state.files[record.path] = {
         localSha: currentLocalSha,
         remoteSha: record.remoteSha,
@@ -665,7 +665,7 @@ export class ConflictManager {
           throw new Error("Post-write verification failed for restored remote file.");
         }
 
-        const state = await StorageManager.loadState(this.app);
+        const state = await StorageManager.loadStateFor(this.app, this.settings);
         state.files[record.path] = {
           localSha: expectedLocalSha,
           remoteSha: record.remoteSha,
@@ -777,7 +777,7 @@ export class ConflictManager {
 
         if (!(await this.localStore.exists(record.path))) {
           // Already absent locally
-          const state = await StorageManager.loadState(this.app);
+          const state = await StorageManager.loadStateFor(this.app, this.settings);
           delete state.files[record.path];
           await StorageManager.saveState(this.app, state);
           await this.removeConflict(record.path);
@@ -808,7 +808,7 @@ export class ConflictManager {
           throw new Error(`Failed to delete local file ${record.path}: file is still present.`);
         }
 
-        const state = await StorageManager.loadState(this.app);
+        const state = await StorageManager.loadStateFor(this.app, this.settings);
         delete state.files[record.path];
         await StorageManager.saveState(this.app, state);
 

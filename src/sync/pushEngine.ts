@@ -93,7 +93,7 @@ export class PushEngine {
    * Loads sync state from internal storage.
    */
   public async loadState(): Promise<SyncStateData> {
-    return StorageManager.loadState(this.app);
+    return StorageManager.loadStateFor(this.app, this.settings);
   }
 
   /**
@@ -229,7 +229,7 @@ export class PushEngine {
 
     // 2. Scan Local Vault & Load State
     const localFiles = await this.scanLocalVault();
-    const state = await this.loadState();
+    const state = await StorageManager.openStateFor(this.app, this.settings);
 
     // 3. Build Remote Blobs Map
     const remoteFiles = new Map<string, RemoteBlobEntry>();
