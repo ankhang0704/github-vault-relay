@@ -62,9 +62,9 @@ The baseline is the last locally durable record of an accepted sync. `state.json
 
 Current local and remote content alone cannot reveal who changed what. The baseline supplies the common point needed to tell “only local changed,” “only remote changed,” “both changed,” or “one side deleted.”
 
-### 15. What are the ten real classifier states?
+### 15. What are the eleven real classifier states?
 
-The `SyncCategory` union has `LOCAL_ONLY`, `REMOTE_ONLY`, `LOCAL_CHANGED`, `REMOTE_CHANGED`, `POTENTIAL_CONFLICT`, `UNCHANGED`, `LOCAL_DELETED`, `REMOTE_DELETED`, `DELETE_CONFLICT`, and `DELETED`. `OVERSIZED` and `UNSAFE` are report counters/guards, not states in the union.
+The `SyncCategory` union has `LOCAL_ONLY`, `REMOTE_ONLY`, `LOCAL_CHANGED`, `REMOTE_CHANGED`, `POTENTIAL_CONFLICT`, `UNCHANGED`, `LOCAL_DELETED`, `REMOTE_DELETED`, `DELETE_CONFLICT`, `DELETED`, and `LOCAL_UNREADABLE`. `OVERSIZED` and `UNSAFE` are report counters/guards, not states in the union.
 
 ### 16. What happens when a file is missing but has no baseline?
 
@@ -144,7 +144,7 @@ The canonical empty root tree is `4b825dc642cb6eb9a060e54bf8d69288fbee4904`. Whe
 
 ### 34. What is the difference between plugin storage and `_vault-relay/`?
 
-The canonical plugin directory is hidden configuration storage. A root `_vault-relay/` directory is user-owned content in the current model; migration preserves its user files and the default exclusion migration removes the old plugin-owned rule.
+The canonical plugin directory is hidden configuration storage. A root `_vault-relay/` directory is user-owned content: the plugin never creates, writes to, or cleans it up. Only the one-time settings migration refers to it, to remove the old default exclusion rule.
 
 ### 35. How are state writes made durable?
 

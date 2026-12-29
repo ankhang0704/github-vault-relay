@@ -12,7 +12,8 @@ export type SyncCategory =
   | "LOCAL_DELETED"
   | "REMOTE_DELETED"
   | "DELETE_CONFLICT"
-  | "DELETED";
+  | "DELETED"
+  | "LOCAL_UNREADABLE";
 
 export interface SyncPreviewItem {
   path: string;
@@ -41,6 +42,7 @@ export interface SyncCategoryCounts {
   REMOTE_DELETED: number;
   DELETE_CONFLICT: number;
   DELETED: number;
+  LOCAL_UNREADABLE: number;
   OVERSIZED: number;
   UNSAFE: number;
 }
@@ -72,6 +74,8 @@ export interface LocalFileEntry {
   sha: string;
   size: number;
   mtime?: number;
+  /** The file exists but could not be read, so `sha` is empty and must not be compared. */
+  unreadable?: true;
 }
 
 export interface RemoteBlobEntry {
@@ -105,6 +109,7 @@ export type PullActionType =
   | "SKIP_LOCAL_CHANGED"
   | "SKIP_OVERSIZED"
   | "SKIP_UNSAFE"
+  | "SKIP_UNREADABLE"
   | "UPDATE_STATE";
 
 export type PullItemStatus =
@@ -140,6 +145,7 @@ export interface PullExecutionReport {
     skippedLocalChanged: number;
     skippedOversized: number;
     skippedUnsafe: number;
+    skippedUnreadable?: number;
     failed: number;
   };
   summaryMessage: string;
@@ -154,7 +160,8 @@ export type PushActionType =
   | "SKIP_REMOTE_CHANGED"
   | "SKIP_CONFLICT"
   | "SKIP_OVERSIZED"
-  | "SKIP_UNSAFE";
+  | "SKIP_UNSAFE"
+  | "SKIP_UNREADABLE";
 
 export type PushItemStatus =
   | "SUCCESS"
@@ -191,6 +198,7 @@ export interface PushExecutionReport {
     skippedConflicts: number;
     skippedOversized: number;
     skippedUnsafe: number;
+    skippedUnreadable?: number;
     failed: number;
   };
   summaryMessage: string;

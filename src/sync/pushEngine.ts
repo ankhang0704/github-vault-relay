@@ -4,9 +4,9 @@
  * Implements the conservative Safe Push workflow:
  * - Fresh HEAD and tree re-validation before remote mutation.
  * - 3-way sync classification against fresh remote state.
- * - Pushes only eligible safe local changes (LOCAL_ONLY, LOCAL_CHANGED).
- * - Zero pushes for REMOTE_ONLY, REMOTE_CHANGED, POTENTIAL_CONFLICT, UNCHANGED.
- * - Deletion deferred (local deletions never delete remote files).
+ * - Pushes only eligible safe local changes (LOCAL_ONLY, LOCAL_CHANGED, LOCAL_DELETED).
+ * - Zero pushes for every other category, including LOCAL_UNREADABLE.
+ * - Pushes a deletion only with baseline proof, and rechecks that the file is absent before the ref update.
  * - 25 MiB mobile safety ceiling check.
  * - Reserved path (live configDir, .git, _fit) and path traversal guards.
  * - Case collision detection and safety blocks.
@@ -37,6 +37,7 @@ import {
 } from "./syncTypes";
 import { sanitizeErrorMessage } from "../security/redact";
 import { LocalFileStore } from "./localFileStore";
+import { scanLocalFiles } from "./localVaultScanner";
 import {
   acquireMutationLease,
   getActiveMutationLabel,
@@ -83,31 +84,8 @@ export class PushEngine {
    * Scans local files in the vault.
    */
   public async scanLocalVault(): Promise<Map<string, LocalFileEntry>> {
-    const localFiles = new Map<string, LocalFileEntry>();
     const localStore = new LocalFileStore(this.app, this.settings.excludedPaths);
-    const allVaultFiles = await localStore.listFiles();
-
-    for (const file of allVaultFiles) {
-      if (isPathExcluded(file.path, this.settings.excludedPaths)) {
-        continue;
-      }
-
-      try {
-        const binaryContent = await localStore.readBinary(file.path);
-        const sha = await calculateCanonicalGitBlobSha(binaryContent, file.path);
-
-        localFiles.set(file.path, {
-          path: file.path,
-          sha,
-          size: file.size,
-          mtime: file.mtime,
-        });
-      } catch (err) {
-        console.warn(`[Vault Relay] Failed to read ${file.path}:`, sanitizeErrorMessage(err));
-      }
-    }
-
-    return localFiles;
+    return scanLocalFiles(localStore, await localStore.listFiles());
   }
 
   /**
@@ -144,6 +122,15 @@ export class PushEngine {
     } finally {
       if (!ownsExistingLease) releaseMutationLease(mutationLease);
     }
+  }
+
+  private hasSkipWarnings({ counts }: PushExecutionReport): boolean {
+    return (
+      counts.skippedConflicts > 0 ||
+      counts.skippedOversized > 0 ||
+      counts.skippedUnsafe > 0 ||
+      (counts.skippedUnreadable || 0) > 0
+    );
   }
 
   private createBlockedReport(summaryMessage: string): PushExecutionReport {
@@ -392,6 +379,16 @@ export class PushEngine {
           break;
         }
 
+        case "LOCAL_UNREADABLE":
+          report.results.push({
+            path,
+            action: "SKIP_UNREADABLE",
+            status: "SKIPPED",
+            message: "Local file could not be read. Not pushed or deleted; its sync baseline is kept.",
+          });
+          report.counts.skippedUnreadable = (report.counts.skippedUnreadable || 0) + 1;
+          break;
+
         case "DELETE_CONFLICT":
           report.results.push({
             path,
@@ -497,7 +494,7 @@ export class PushEngine {
         }
       }
 
-      if (report.counts.skippedConflicts > 0 || report.counts.skippedOversized > 0 || report.counts.skippedUnsafe > 0) {
+      if (this.hasSkipWarnings(report)) {
         report.status = "PASS_WITH_WARNINGS";
       } else {
         report.status = "PASS";
@@ -854,7 +851,7 @@ export class PushEngine {
       return report;
     }
 
-    if (report.counts.skippedConflicts > 0 || report.counts.skippedOversized > 0 || report.counts.skippedUnsafe > 0) {
+    if (this.hasSkipWarnings(report)) {
       report.status = "PASS_WITH_WARNINGS";
       report.summaryMessage = `Safe Push completed with warnings. Pushed ${uploadedRecords.length} file(s) into commit ${newCommitSha.substring(0, 7)}.`;
     } else {

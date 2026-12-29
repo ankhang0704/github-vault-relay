@@ -89,6 +89,7 @@ describe("C6 — Runtime UI Tests (C6-UI-DEL-001..006, C6-UI-MOVE-001..003, C6-U
       UNCHANGED: 0,
       OVERSIZED: 0,
       UNSAFE: 0,
+      LOCAL_UNREADABLE: 0,
     };
   }
 
@@ -511,6 +512,27 @@ describe("C6 — Runtime UI Tests (C6-UI-DEL-001..006, C6-UI-MOVE-001..003, C6-U
       const summaryCards = root.findAll((el: MockElement) => el.hasClass("vault-relay-summary-card"));
       expect(summaryCards.length).toBe(1);
       expect(getAllText(summaryCards[0])).toContain("Changes");
+    });
+
+    it("C6-UI-UNREADABLE-001: unreadable files are named, and never shown as deletions or as fully in sync", () => {
+      const report = makeMockReport([{ path: "Notes/locked.md", category: "LOCAL_UNREADABLE", remoteSha: "s1", baseSha: "s1" }], {
+        LOCAL_UNREADABLE: 1,
+        UNCHANGED: 10,
+      });
+
+      const modal = new SyncDashboardModal(app, plugin);
+      modal.isModalOpen = true;
+      const internal = modal as unknown as DashboardModalInternal;
+      internal.report = report;
+      internal.render?.();
+
+      const text = getAllText(modal.contentEl as unknown as MockElement);
+      expect(text).toContain("1 file could not be read and will be skipped");
+      expect(text).toContain("Notes/locked.md");
+      expect(text).toContain("Sync Now");
+      expect(text).not.toContain("Destructive changes");
+      expect(text).not.toContain("deleted from GitHub");
+      expect(text).not.toContain("Everything is in sync");
     });
 
     it("C6-UI-DASH-002: Normal conflict + delete conflict collapse into one Conflicts card with subtype counts", () => {

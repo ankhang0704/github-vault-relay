@@ -32,7 +32,9 @@ Preserve the current Vault Relay safety model:
 - preserve conflicts
 - revalidate remote HEAD before writes
 - deletion remains deferred until explicitly approved
-- `.obsidian/`, `.git/`, `_fit/`, `_vault-relay/` remain excluded by default
+- the live `app.vault.configDir` (usually `.obsidian/`), `.git/`, `.trash/`, `_fit/` remain excluded by default
+- `_vault-relay/` is user content: sync it like any other folder, and never write to it or clean it up
+- an unreadable local file is skipped with a warning; never treat it as deleted
 - manual sync must be proven before auto-sync
 - PAT must never appear in logs/errors
 - no Node-only runtime APIs on mobile

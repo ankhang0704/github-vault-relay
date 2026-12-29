@@ -228,6 +228,9 @@ export class SyncPreviewModal extends Modal {
       this.createStatBadge(statsGrid, "Moves", semantic.totalSemanticMoves, "var(--color-purple, #8e44ad)", "MOVES");
     }
     this.createStatBadge(statsGrid, "Conflicts", semantic.totalConflicts, "var(--color-red, #d63031)", "POTENTIAL_CONFLICT");
+    if (semantic.unreadable > 0) {
+      this.createStatBadge(statsGrid, "Unreadable", semantic.unreadable, "var(--color-orange, #e67e22)", "LOCAL_UNREADABLE");
+    }
     this.createStatBadge(statsGrid, "Unchanged", semantic.unchanged, "var(--color-green, #2ecc71)", "UNCHANGED");
 
     // Filter Bar
@@ -246,6 +249,7 @@ export class SyncPreviewModal extends Modal {
     if (semantic.totalSemanticMoves > 0) this.createFilterTab(filterBar, `Moves (${semantic.totalSemanticMoves})`, "MOVES");
     if (semantic.deleteConflicts > 0) this.createFilterTab(filterBar, `Delete Conflict (${semantic.deleteConflicts})`, "DELETE_CONFLICT");
     this.createFilterTab(filterBar, `Conflicts (${semantic.contentConflicts})`, "POTENTIAL_CONFLICT");
+    if (semantic.unreadable > 0) this.createFilterTab(filterBar, `Unreadable (${semantic.unreadable})`, "LOCAL_UNREADABLE");
     this.createFilterTab(filterBar, `Unchanged (${semantic.unchanged})`, "UNCHANGED");
 
     // File List
@@ -422,6 +426,8 @@ export class SyncPreviewModal extends Modal {
         return "Delete Conflict";
       case "DELETED":
         return "Both Deleted";
+      case "LOCAL_UNREADABLE":
+        return "Unreadable";
       case "UNCHANGED":
         return "Unchanged";
     }
@@ -447,6 +453,8 @@ export class SyncPreviewModal extends Modal {
         return "#c0392b";
       case "DELETED":
         return "#7f8c8d";
+      case "LOCAL_UNREADABLE":
+        return "#e67e22";
       case "UNCHANGED":
         return "#27ae60";
     }
@@ -472,6 +480,8 @@ export class SyncPreviewModal extends Modal {
         return "rgba(231, 76, 60, 0.15)";
       case "DELETED":
         return "rgba(127, 140, 141, 0.15)";
+      case "LOCAL_UNREADABLE":
+        return "rgba(230, 126, 34, 0.15)";
       case "UNCHANGED":
         return "rgba(46, 204, 113, 0.15)";
     }

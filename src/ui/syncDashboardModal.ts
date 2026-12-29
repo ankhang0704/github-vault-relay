@@ -156,7 +156,7 @@ export class SyncDashboardModal extends Modal {
         cls: "vault-relay-zero-state",
       });
       zeroStateCard.createDiv({
-        text: "✓ Everything is in sync",
+        text: sem.unreadable > 0 ? "No other changes to sync" : "✓ Everything is in sync",
         cls: "vault-relay-zero-state-title",
       });
       zeroStateCard.createDiv({
@@ -246,6 +246,23 @@ export class SyncDashboardModal extends Modal {
       });
     }
 
+    // Unreadable local files are skipped by every sync, so name them instead of hiding them
+    if (sem.unreadable > 0) {
+      const shownPaths = 5;
+      const paths = this.report.items.filter((it) => it.category === "LOCAL_UNREADABLE").map((it) => it.path);
+      const hiddenCount = Math.max(0, paths.length - shownPaths);
+      const unreadableBox = contentEl.createDiv({
+        cls: "vault-relay-warning-box vault-relay-warning-box-orange",
+      });
+      unreadableBox.createDiv({
+        text: `⚠ ${sem.unreadable} ${sem.unreadable === 1 ? "file" : "files"} could not be read and will be skipped`,
+        cls: "vault-relay-warning-title",
+      });
+      unreadableBox.createDiv({
+        text: paths.slice(0, shownPaths).join(", ") + (hiddenCount > 0 ? ` and ${hiddenCount} more` : ""),
+      });
+    }
+
     // 6. Conflict Review Banner (if any unresolved conflicts)
     if (sem.totalConflicts > 0) {
       const banner = contentEl.createDiv({
@@ -309,7 +326,7 @@ export class SyncDashboardModal extends Modal {
         cls: "mod-cta vault-relay-btn-lg vault-relay-sync-btn",
       });
 
-      if (!hasActionableChanges) {
+      if (!hasActionableChanges && sem.unreadable === 0) {
         syncBtn.setText("Repository Up to Date (Sync)");
       } else if (sem.totalConflicts > 0) {
         syncBtn.setText("Sync Blocked by Conflicts");

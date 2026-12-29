@@ -1,13 +1,9 @@
 /**
  * Pure Sync Classification Engine for Vault Relay
  *
- * Categorizes files into 6 states:
- * - LOCAL_ONLY
- * - REMOTE_ONLY
- * - LOCAL_CHANGED
- * - REMOTE_CHANGED
- * - POTENTIAL_CONFLICT
- * - UNCHANGED
+ * Assigns every path one `SyncCategory` (see syncTypes.ts). A local file that exists but
+ * cannot be read is LOCAL_UNREADABLE whatever the remote or baseline says, because its
+ * content is unknown and it must never look deleted.
  *
  * Also identifies oversized files (>25 MiB) and unsafe path segments.
  */
@@ -66,6 +62,7 @@ export function classifySyncState(inputs: ClassificationInputs): ClassificationR
     REMOTE_DELETED: 0,
     DELETE_CONFLICT: 0,
     DELETED: 0,
+    LOCAL_UNREADABLE: 0,
     OVERSIZED: 0,
     UNSAFE: 0,
   };
@@ -97,7 +94,10 @@ export function classifySyncState(inputs: ClassificationInputs): ClassificationR
     let details: string | undefined;
     let deleteConflictType: "LOCAL_DELETED_REMOTE_MODIFIED" | "REMOTE_DELETED_LOCAL_MODIFIED" | undefined;
 
-    if (local && !remote) {
+    if (local?.unreadable) {
+      category = "LOCAL_UNREADABLE";
+      details = "File exists in the local vault but could not be read. Skipped until it is readable again.";
+    } else if (local && !remote) {
       // Local exists, Remote absent
       if (!fileState) {
         category = "LOCAL_ONLY";
@@ -176,7 +176,7 @@ export function classifySyncState(inputs: ClassificationInputs): ClassificationR
     items.push({
       path,
       category,
-      localSha: local?.sha,
+      localSha: local?.unreadable ? undefined : local?.sha,
       remoteSha: remote?.sha,
       baseSha: fileState?.remoteSha || fileState?.localSha,
       size: remote?.size || local?.size,

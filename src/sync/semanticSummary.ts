@@ -39,6 +39,7 @@ export interface SemanticPreviewCounts {
   // Safety / Inactive
   oversized: number;
   unsafe: number;
+  unreadable: number;
   unchanged: number;
 
   // Aggregated semantic totals
@@ -65,6 +66,7 @@ export function computeSemanticPreview(items: SyncPreviewItem[]): SemanticPrevie
   let deleteConflicts = 0;
   let oversized = 0;
   let unsafe = 0;
+  let unreadable = 0;
   let unchanged = 0;
 
   for (const item of items) {
@@ -124,6 +126,10 @@ export function computeSemanticPreview(items: SyncPreviewItem[]): SemanticPrevie
         unchanged++;
         break;
 
+      case "LOCAL_UNREADABLE":
+        unreadable++;
+        break;
+
       case "DELETED":
         // Converged deletion: no active user mutation needed
         break;
@@ -149,6 +155,7 @@ export function computeSemanticPreview(items: SyncPreviewItem[]): SemanticPrevie
     totalConflicts,
     oversized,
     unsafe,
+    unreadable,
     unchanged,
     totalPushMutations,
     totalPullMutations,
@@ -164,6 +171,7 @@ export interface SemanticPullResultCounts {
   conflicts: number;
   oversized: number;
   unsafe: number;
+  unreadable: number;
   failed: number;
 }
 
@@ -183,6 +191,7 @@ export function computeSemanticPullResults(report: PullExecutionReport): Semanti
     conflicts: report.counts.conflictsPreserved || 0,
     oversized: report.counts.skippedOversized || 0,
     unsafe: report.counts.skippedUnsafe || 0,
+    unreadable: report.counts.skippedUnreadable || 0,
     failed: report.counts.failed || 0,
   };
 }
@@ -195,6 +204,7 @@ export interface SemanticPushResultCounts {
   conflicts: number;
   oversized: number;
   unsafe: number;
+  unreadable: number;
   failed: number;
 }
 
@@ -214,6 +224,7 @@ export function computeSemanticPushResults(report: PushExecutionReport): Semanti
     conflicts: report.counts.skippedConflicts || 0,
     oversized: report.counts.skippedOversized || 0,
     unsafe: report.counts.skippedUnsafe || 0,
+    unreadable: report.counts.skippedUnreadable || 0,
     failed: report.counts.failed || 0,
   };
 }
@@ -242,6 +253,8 @@ export function getSemanticCategoryLabel(category: SyncCategory, isMove?: boolea
       return "Delete Conflict";
     case "DELETED":
       return "Both Deleted";
+    case "LOCAL_UNREADABLE":
+      return "Unreadable";
     case "UNCHANGED":
       return "Unchanged";
   }

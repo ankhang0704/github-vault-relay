@@ -38,12 +38,13 @@ flowchart TD
 
 - `SyncEngine` scans local files, fetches the remote tree, and produces a preview report.
 - `LocalFileStore` combines Vault/TFile access for visible files with `DataAdapter` enumeration and byte I/O for hidden user paths.
-- `syncClassifier.ts` implements the ten `SyncCategory` states.
+- `localVaultScanner.ts` hashes the listed files for all three engines and marks files that exist but cannot be read.
+- `syncClassifier.ts` implements the eleven `SyncCategory` states.
 - `PullEngine` applies verified remote content and remote deletion/move operations.
 - `PushEngine` creates Git objects and advances the branch safely.
 - `UnifiedSyncEngine` sequences Pull, a fresh scan, Push, and final reporting.
 - `ConflictManager` implements reviewed content/delete conflict actions.
-- `StorageManager` owns internal state, payloads, recovery journals, migration, and atomic JSON replacement.
+- `StorageManager` owns internal state, payloads, recovery journals, and atomic JSON replacement.
 - `GitHubClient` owns HTTP, endpoint construction, retries, redaction, and Git Data API primitives.
 
 ## Unified Sync sequence
@@ -115,6 +116,7 @@ The classifier compares local and remote entries against that baseline:
 | `LOCAL_DELETED` / `REMOTE_DELETED` | A baseline file disappeared from one side while the other still has baseline content |
 | `DELETE_CONFLICT` | One side deleted and the other modified |
 | `DELETED` | Both sides deleted a baseline path |
+| `LOCAL_UNREADABLE` | Local content exists but cannot be read, so it is skipped with a warning |
 
 `OVERSIZED` and `UNSAFE` are guard counters, not classifier states.
 
@@ -172,7 +174,7 @@ pull-recovery/
 delete-recovery/
 ```
 
-State and metadata use `.tmp` staging and `.bak` fallback recovery. Startup runs legacy migration, atomic-file recovery, interrupted Pull recovery, interrupted Delete recovery, and orphan conflict cleanup.
+State and metadata use `.tmp` staging and `.bak` fallback recovery. Startup runs atomic-file recovery, interrupted Pull recovery, interrupted Delete recovery, and orphan conflict cleanup.
 
 `StorageManager` and all scan/filter flows use the live `app.vault.configDir`. The `.obsidian` value in `pathFilter.ts` is only a fallback for utility calls without an `App`; runtime settings and engine constructors always add the active config directory. The positive reserved policy excludes the live config directory, `.git/`, `.trash/`, and `_fit/`; `.agents/`, `.vscode/`, other user dot-folders, and `_vault-relay/` are syncable.
 

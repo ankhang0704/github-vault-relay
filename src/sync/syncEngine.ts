@@ -13,14 +13,13 @@
 
 import { App } from "obsidian";
 import { GitHubClient } from "../github/githubClient";
-import { sanitizeErrorMessage } from "../security/redact";
 import { VaultRelaySettings } from "../settings";
-import { calculateCanonicalGitBlobSha } from "./hashUtils";
 import { ensureConfigDirExcluded, isPathExcluded } from "./pathFilter";
 import { classifySyncState } from "./syncClassifier";
 import { StorageManager } from "./storageManager";
 import { detectCaseCollisions } from "./pathSafety";
 import { LocalFileStore } from "./localFileStore";
+import { hashLocalFile, scanLocalFiles } from "./localVaultScanner";
 import {
   LocalFileEntry,
   RemoteBlobEntry,
@@ -74,42 +73,19 @@ export class SyncEngine {
    * Utilizes mtime + size cache to avoid redundant SHA calculations on unchanged local files.
    */
   public async scanLocalVault(bypassCache = false): Promise<Map<string, LocalFileEntry>> {
-    const localFiles = new Map<string, LocalFileEntry>();
     const localStore = new LocalFileStore(this.app, this.settings.excludedPaths);
-    const allVaultFiles = await localStore.listFiles();
-    const livePaths = new Set<string>();
+    const files = await localStore.listFiles();
+    const livePaths = new Set(files.map((file) => file.path));
 
-    for (const file of allVaultFiles) {
-      if (isPathExcluded(file.path, this.settings.excludedPaths)) {
-        continue;
-      }
-      livePaths.add(file.path);
+    const localFiles = await scanLocalFiles(localStore, files, async (file) => {
+      const { path, mtime, size } = file;
+      const cached = !bypassCache ? this.localHashCache.get(path) : undefined;
+      if (cached && cached.mtime === mtime && cached.size === size) return cached.sha;
 
-      try {
-        const mtime = file.mtime;
-        const size = file.size;
-
-        const cached = !bypassCache ? this.localHashCache.get(file.path) : undefined;
-        let sha: string;
-
-        if (cached && cached.mtime === mtime && cached.size === size) {
-          sha = cached.sha;
-        } else {
-          const binaryContent = await localStore.readBinary(file.path);
-          sha = await calculateCanonicalGitBlobSha(binaryContent, file.path);
-          this.localHashCache.set(file.path, { mtime, size, sha });
-        }
-
-        localFiles.set(file.path, {
-          path: file.path,
-          sha,
-          size,
-          mtime,
-        });
-      } catch (err) {
-        console.warn(`[Vault Relay] Failed to calculate hash for ${file.path}:`, sanitizeErrorMessage(err));
-      }
-    }
+      const sha = await hashLocalFile(localStore, file);
+      this.localHashCache.set(path, { mtime, size, sha });
+      return sha;
+    });
 
     for (const cachedPath of this.localHashCache.keys()) {
       if (!livePaths.has(cachedPath)) this.localHashCache.delete(cachedPath);
