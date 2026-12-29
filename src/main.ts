@@ -42,6 +42,12 @@ export default class VaultRelayPlugin extends Plugin {
       console.warn("[Vault Relay] Interrupted Delete recovery warning:", sanitizeErrorMessage(deleteRecoveryErr));
     }
 
+    try {
+      await StorageManager.tagLegacyState(this.app, this.settings);
+    } catch (tagErr) {
+      console.warn("[Vault Relay] Baseline tagging warning:", sanitizeErrorMessage(tagErr));
+    }
+
     // C4 Automatic Conflict Orphan Garbage Collection:
     // Reconcile and safely remove unreferenced payload files in ${configDir}/github-vault-relay/conflicts/
     try {

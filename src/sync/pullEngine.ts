@@ -78,7 +78,7 @@ export class PullEngine {
    * Loads sync state from internal storage.
    */
   public async loadState(): Promise<SyncStateData> {
-    return StorageManager.loadState(this.app);
+    return StorageManager.loadStateFor(this.app, this.settings);
   }
 
   /**
@@ -221,7 +221,7 @@ export class PullEngine {
 
     // Step 3: Scan local vault and load state
     const localFiles = await this.scanLocalVault();
-    const state = await this.loadState();
+    const state = await StorageManager.openStateFor(this.app, this.settings);
 
     // Step 4: Filter and validate remote blobs
     const remoteBlobs = new Map<string, RemoteBlobEntry>();

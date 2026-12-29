@@ -99,7 +99,7 @@ export class SyncEngine {
    */
   public async loadLocalState(): Promise<SyncStateData | undefined> {
     try {
-      return await StorageManager.loadState(this.app);
+      return await StorageManager.loadStateFor(this.app, this.settings);
     } catch {
       return undefined;
     }

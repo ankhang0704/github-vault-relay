@@ -95,6 +95,8 @@ export interface SyncStateData {
   version: number;
   lastSyncedCommitSha?: string;
   lastSyncedAt?: number;
+  /** Repository and branch that this baseline describes. Unset in files written by 1.2.1 and earlier. */
+  target?: string;
   /** Repository and branch of the last completed manual sync. Automatic sync runs only there. */
   manualSyncTarget?: string;
   files: Record<string, FileSyncStateEntry>;

@@ -11,7 +11,7 @@
 import { App, TFile } from "obsidian";
 import { calculateCanonicalGitBlobSha } from "./hashUtils";
 import { SyncStateData } from "./syncTypes";
-import { createEmptyState, deserializeState, serializeState } from "./syncState";
+import { createEmptyState, deserializeState, getSyncTarget, serializeState } from "./syncState";
 import { getDefaultExclusions, normalizePath } from "./pathFilter";
 import { validatePathSafety } from "./pathSafety";
 import { sanitizeErrorMessage } from "../security/redact";
@@ -36,6 +36,8 @@ interface DeleteRecoveryRecord {
   backupPath: string;
   createdAt: number;
 }
+
+type SyncConnection = Parameters<typeof getSyncTarget>[0];
 
 let recoverySequence = 0;
 
@@ -564,6 +566,36 @@ export class StorageManager {
     }
 
     return createEmptyState();
+  }
+
+  /**
+   * Loads the baseline of one repository and branch. A baseline of another one is never used:
+   * it would make notes that are missing there look deleted.
+   */
+  public static async loadStateFor(app: App, connection: SyncConnection): Promise<SyncStateData> {
+    const target = getSyncTarget(connection);
+    const state = await this.loadState(app);
+    if (state.target && state.target !== target) return { ...createEmptyState(), target };
+    return { ...state, target };
+  }
+
+  /**
+   * Like loadStateFor(), for an operation that is about to change files. It replaces a baseline of
+   * another repository on disk first, so crash recovery cannot add new entries to the old one.
+   */
+  public static async openStateFor(app: App, connection: SyncConnection): Promise<SyncStateData> {
+    const previousTarget = (await this.loadState(app)).target;
+    const state = await this.loadStateFor(app, connection);
+    if (previousTarget && previousTarget !== state.target) await this.saveState(app, state);
+    return state;
+  }
+
+  /** Marks a baseline from 1.2.1 or earlier with the current connection, before the user can change it. */
+  public static async tagLegacyState(app: App, connection: SyncConnection): Promise<void> {
+    if (!connection.owner || !connection.repo) return;
+    const state = await this.loadState(app);
+    if (state.target || Object.keys(state.files).length === 0) return;
+    await this.saveState(app, { ...state, target: getSyncTarget(connection) });
   }
 
   /**

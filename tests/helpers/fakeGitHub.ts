@@ -48,8 +48,8 @@ export class FakeGitHub {
     return this.mutations.filter((m) => m.startsWith("PATCH")).length;
   }
 
-  public client(): GitHubClient {
-    return new GitHubClient({ token: "tok", ...settings, requestFn: (params) => this.handle(params) });
+  public client(connection = settings): GitHubClient {
+    return new GitHubClient({ token: "tok", ...connection, requestFn: (params) => this.handle(params) });
   }
 
   private async handle(params: RequestUrlParam): Promise<RequestUrlResponse> {
@@ -89,7 +89,7 @@ export class FakeGitHub {
         this.commits.set(sha, { tree: payload.tree as string, parent: payload.parents?.[0] });
         return reply({ sha, tree: { sha: payload.tree } });
       }
-      if (url.includes("/git/refs/heads/main")) {
+      if (url.includes("/git/refs/heads/")) {
         if (payload.force) throw new Error("Forced ref update");
         const commit = this.commits.get(payload.sha || "");
         if (!commit || commit.parent !== this.head) return reply({ message: "Update is not a fast forward" }, 422);
@@ -103,10 +103,10 @@ export class FakeGitHub {
       throw new Error(`Unhandled mutation: ${method} ${url}`);
     }
 
-    if (url.includes("/branches/main")) {
+    if (url.includes("/branches/")) {
       return reply({ name: "main", commit: { sha: this.head, commit: { tree: { sha: `tree_${this.head}` } } } });
     }
-    if (url.includes("/git/ref/heads/main")) return reply({ ref: "refs/heads/main", object: { sha: this.head } });
+    if (url.includes("/git/ref/heads/")) return reply({ ref: "refs/heads/main", object: { sha: this.head } });
     if (url.includes("/git/commits/")) return reply({ sha: this.head, tree: { sha: `tree_${this.head}` } });
     if (url.includes("/git/trees/")) {
       return reply({

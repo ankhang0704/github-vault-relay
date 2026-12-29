@@ -61,7 +61,7 @@ export class UnifiedSyncEngine {
 
   constructor(app: App, settings: VaultRelaySettings, githubClient: GitHubClient) {
     this.app = app;
-    this.settings = settings;
+    this.settings = { ...settings };
     this.githubClient = githubClient;
   }
 
@@ -74,7 +74,7 @@ export class UnifiedSyncEngine {
 
   /** Lets automatic sync run for this repository and branch from now on. */
   private async rememberManualSync(): Promise<void> {
-    const state = await StorageManager.loadState(this.app);
+    const state = await StorageManager.loadStateFor(this.app, this.settings);
     const target = getSyncTarget(this.settings);
     if (state.manualSyncTarget === target) return;
     state.manualSyncTarget = target;
@@ -144,7 +144,7 @@ export class UnifiedSyncEngine {
       // Check if any converged deletions need baseline pruning even if no active mutations
       const convergedDeleted = initialPreview.items.filter((it) => it.category === "DELETED");
       if (convergedDeleted.length > 0) {
-        const state = await StorageManager.loadState(this.app);
+        const state = await StorageManager.loadStateFor(this.app, this.settings);
         let cleaned = false;
         for (const item of convergedDeleted) {
           if (state.files[item.path]) {
@@ -162,7 +162,7 @@ export class UnifiedSyncEngine {
         (it) => it.category === "UNCHANGED" && it.localSha && it.remoteSha && it.localSha === it.remoteSha
       );
       if (unchangedItems.length > 0) {
-        const state = await StorageManager.loadState(this.app);
+        const state = await StorageManager.loadStateFor(this.app, this.settings);
         let healed = false;
         for (const item of unchangedItems) {
           if (!state.files[item.path] || state.files[item.path].remoteSha !== item.remoteSha) {
@@ -282,7 +282,7 @@ export class UnifiedSyncEngine {
         (it) => it.category === "UNCHANGED" && it.localSha && it.remoteSha && it.localSha === it.remoteSha
       );
       if (finalUnchanged.length > 0) {
-        const state = await StorageManager.loadState(this.app);
+        const state = await StorageManager.loadStateFor(this.app, this.settings);
         let healed = false;
         for (const item of finalUnchanged) {
           if (!state.files[item.path] || state.files[item.path].remoteSha !== item.remoteSha) {

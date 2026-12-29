@@ -56,7 +56,7 @@ For `.md`, `.txt`, and `.canvas`, `canonicalContent.ts` converts CRLF/CR to LF b
 
 ### 13. What is the sync baseline?
 
-The baseline is the last locally durable record of an accepted sync. `state.json` stores `lastSyncedCommitSha`, timestamps, and per-path `localSha`/`remoteSha` entries. `syncClassifier.ts` compares current local and remote inventory against this record.
+The baseline is the last locally durable record of an accepted sync. `state.json` stores `target` (the repository and branch it describes), `lastSyncedCommitSha`, timestamps, and per-path `localSha`/`remoteSha` entries. `syncClassifier.ts` compares current local and remote inventory against this record.
 
 ### 14. Why are three inputs required?
 

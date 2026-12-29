@@ -103,7 +103,7 @@ All eligible changes in one Safe Push are included in one commit/ref update boun
 
 ## Baseline, SHA, and classifier
 
-`state.json` stores the last accepted commit and, per path, local/remote blob SHAs. `hashUtils.ts` computes the Git blob SHA-1 framing (`blob <length>\0<payload>`). `.md`, `.txt`, and `.canvas` content is canonicalized to LF before canonical hashing; other files are byte-exact.
+`state.json` stores the last accepted commit and, per path, local/remote blob SHAs. Its `target` names the repository and branch it describes; engines load it through `StorageManager.loadStateFor()`, which returns an empty baseline for any other target. `hashUtils.ts` computes the Git blob SHA-1 framing (`blob <length>\0<payload>`). `.md`, `.txt`, and `.canvas` content is canonicalized to LF before canonical hashing; other files are byte-exact.
 
 The classifier compares local and remote entries against that baseline:
 
