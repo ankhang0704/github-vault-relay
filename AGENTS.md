@@ -31,7 +31,7 @@ Preserve the current Vault Relay safety model:
 - no silent overwrite
 - preserve conflicts
 - revalidate remote HEAD before writes
-- deletion remains deferred until explicitly approved
+- delete a file only when a synced baseline proves it was removed on the other side, and only in a sync the user started; if the remaining copy changed, keep it and ask
 - the live `app.vault.configDir` (usually `.obsidian/`), `.git/`, `.trash/`, `_fit/` remain excluded by default
 - `_vault-relay/` is user content: sync it like any other folder, and never write to it or clean it up
 - an unreadable local file is skipped with a warning; never treat it as deleted
