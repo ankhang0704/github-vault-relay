@@ -95,7 +95,14 @@ export interface SyncStateData {
   version: number;
   lastSyncedCommitSha?: string;
   lastSyncedAt?: number;
+  /** Repository and branch of the last completed manual sync. Automatic sync runs only there. */
+  manualSyncTarget?: string;
   files: Record<string, FileSyncStateEntry>;
+}
+
+export interface SyncRunOptions {
+  /** Started without the user: hold plain deletions, and stop when a conflict needs review. */
+  automatic?: boolean;
 }
 
 export type PullActionType =
@@ -110,6 +117,7 @@ export type PullActionType =
   | "SKIP_OVERSIZED"
   | "SKIP_UNSAFE"
   | "SKIP_UNREADABLE"
+  | "SKIP_DELETION"
   | "UPDATE_STATE";
 
 export type PullItemStatus =
@@ -161,7 +169,8 @@ export type PushActionType =
   | "SKIP_CONFLICT"
   | "SKIP_OVERSIZED"
   | "SKIP_UNSAFE"
-  | "SKIP_UNREADABLE";
+  | "SKIP_UNREADABLE"
+  | "SKIP_DELETION";
 
 export type PushItemStatus =
   | "SUCCESS"

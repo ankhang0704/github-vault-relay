@@ -33,6 +33,7 @@ import {
   LocalFileEntry,
   PushExecutionReport,
   RemoteBlobEntry,
+  SyncRunOptions,
   SyncStateData,
 } from "./syncTypes";
 import { sanitizeErrorMessage } from "../security/redact";
@@ -107,7 +108,8 @@ export class PushEngine {
    */
   public async executeSafePush(
     onProgress?: SyncProgressCallback,
-    existingLease?: MutationLease
+    existingLease?: MutationLease,
+    options: SyncRunOptions = {}
   ): Promise<PushExecutionReport> {
     const ownsExistingLease = ownsMutationLease(this.app, existingLease);
     const mutationLease = ownsExistingLease ? existingLease : acquireMutationLease(this.app, "Safe Push");
@@ -118,7 +120,7 @@ export class PushEngine {
     }
 
     try {
-      return await this.executeSafePushUnlocked(onProgress);
+      return await this.executeSafePushUnlocked(onProgress, options);
     } finally {
       if (!ownsExistingLease) releaseMutationLease(mutationLease);
     }
@@ -156,7 +158,10 @@ export class PushEngine {
     };
   }
 
-  private async executeSafePushUnlocked(onProgress?: SyncProgressCallback): Promise<PushExecutionReport> {
+  private async executeSafePushUnlocked(
+    onProgress?: SyncProgressCallback,
+    options: SyncRunOptions = {}
+  ): Promise<PushExecutionReport> {
     const localStore = new LocalFileStore(this.app, this.settings.excludedPaths);
     const report: PushExecutionReport = {
       timestamp: Date.now(),
@@ -270,7 +275,7 @@ export class PushEngine {
       movedFrom?: string;
     }
 
-    const eligibleItems: EligiblePushItem[] = [];
+    let eligibleItems: EligiblePushItem[] = [];
 
     for (const previewItem of classification.items) {
       const path = previewItem.path;
@@ -462,6 +467,22 @@ export class PushEngine {
           report.counts.unchanged++;
           break;
       }
+    }
+
+    // Automatic runs delete only the source of a move whose destination is in this same commit
+    if (options.automatic) {
+      const uploadedPaths = new Set(eligibleItems.filter((it) => it.category !== "LOCAL_DELETED").map((it) => it.path));
+      const isHeld = (it: EligiblePushItem): boolean =>
+        it.category === "LOCAL_DELETED" && !(it.movedTo && uploadedPaths.has(it.movedTo));
+      for (const item of eligibleItems.filter(isHeld)) {
+        report.results.push({
+          path: item.path,
+          action: "SKIP_DELETION",
+          status: "SKIPPED",
+          message: "Deletion is waiting for a manual sync.",
+        });
+      }
+      eligibleItems = eligibleItems.filter((it) => !isHeld(it));
     }
 
     // 6. Check if anything is eligible to push

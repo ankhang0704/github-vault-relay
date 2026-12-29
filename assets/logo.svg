@@ -1,0 +1,16 @@
+<svg
+  width="512"
+  height="512"
+  viewBox="0 0 512 512"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <title>GitHub Vault Relay</title>
+  <rect width="512" height="512" rx="112" fill="#1b1723" />
+  <rect x="96" y="96" width="220" height="220" rx="44" fill="#7c3aed" />
+  <rect x="196" y="196" width="220" height="220" rx="44" fill="#a78bfa" />
+  <path
+    d="M240 196H316V272A44 44 0 0 1 272 316H196V240A44 44 0 0 1 240 196Z"
+    fill="#f5f3ff"
+  />
+</svg>

@@ -17,10 +17,13 @@ import { GitHubClient } from "./github/githubClient";
 import { sanitizeErrorMessage } from "./security/redact";
 import { CANONICAL_SECRET_KEY, getStoredPat } from "./security/secretStore";
 import { StorageManager } from "./sync/storageManager";
+import { AutoSync } from "./sync/autoSync";
+import { UnifiedSyncEngine } from "./sync/unifiedSyncEngine";
 import { ensureConfigDirExcluded, getDefaultExclusions, migrateLegacyExclusions } from "./sync/pathFilter";
 
 export default class VaultRelayPlugin extends Plugin {
   public settings: VaultRelaySettings = DEFAULT_SETTINGS;
+  private autoSync?: AutoSync;
 
   public async onload(): Promise<void> {
     await this.loadSettings();
@@ -46,6 +49,8 @@ export default class VaultRelayPlugin extends Plugin {
     } catch (gcErr) {
       console.warn("[Vault Relay] Automatic conflict payload GC warning:", sanitizeErrorMessage(gcErr));
     }
+
+    this.startAutoSync();
 
     // Register Plugin Settings Tab
     this.addSettingTab(new VaultRelaySettingTab(this.app, this));
@@ -142,7 +147,39 @@ export default class VaultRelayPlugin extends Plugin {
   }
 
   public onunload(): void {
-    // Cleanup
+    this.autoSync?.stop();
+  }
+
+  public async runAutoSync(): Promise<void> {
+    await this.autoSync?.run();
+  }
+
+  private startAutoSync(): void {
+    const autoSync = new AutoSync({
+      app: this.app,
+      getSettings: () => this.settings,
+      createEngine: async () => {
+        const { owner, repo, branch } = this.settings;
+        const token = await getStoredPat(this.app, owner, repo);
+        if (!token) return undefined;
+        return new UnifiedSyncEngine(this.app, this.settings, new GitHubClient({ token, owner, repo, branch }));
+      },
+      notify: (message) => new Notice(`GitHub Vault Relay: ${message}`, 8000),
+    });
+    this.autoSync = autoSync;
+
+    // Obsidian reports every existing file as created while it loads, so listen only afterwards
+    this.app.workspace.onLayoutReady(() => {
+      const onChange = (): void => autoSync.scheduleAfterChange();
+      this.registerEvent(this.app.vault.on("create", onChange));
+      this.registerEvent(this.app.vault.on("modify", onChange));
+      this.registerEvent(this.app.vault.on("rename", onChange));
+      this.registerEvent(this.app.vault.on("delete", onChange));
+      this.registerDomEvent(document, "visibilitychange", () => {
+        if (document.visibilityState === "visible") void autoSync.run();
+      });
+      void autoSync.run();
+    });
   }
 
   public async loadSettings(): Promise<void> {

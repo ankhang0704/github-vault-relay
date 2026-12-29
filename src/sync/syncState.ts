@@ -12,6 +12,11 @@ import { SyncStateData } from "./syncTypes";
 
 export const CURRENT_STATE_VERSION = 1;
 
+/** Identifies the repository and branch that a baseline belongs to. */
+export function getSyncTarget(connection: { owner: string; repo: string; branch: string }): string {
+  return `${connection.owner}/${connection.repo}@${connection.branch || "main"}`;
+}
+
 /**
  * Creates a fresh empty state container.
  */
@@ -68,6 +73,8 @@ export function deserializeState(jsonStr: string): SyncStateData {
         ? Date.parse(rec.lastSyncedAt) || undefined
         : undefined;
 
+    const manualSyncTarget = typeof rec.manualSyncTarget === "string" ? rec.manualSyncTarget : undefined;
+
     const files: Record<string, import("./syncTypes").FileSyncStateEntry> = {};
     if (typeof rec.files === "object" && rec.files !== null) {
       const rawFiles = rec.files as Record<string, unknown>;
@@ -93,6 +100,7 @@ export function deserializeState(jsonStr: string): SyncStateData {
       version,
       lastSyncedCommitSha,
       lastSyncedAt,
+      ...(manualSyncTarget ? { manualSyncTarget } : {}),
       files,
     };
   } catch {
