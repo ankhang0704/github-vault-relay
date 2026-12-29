@@ -43,6 +43,7 @@ import {
 } from "./syncTypes";
 import { sanitizeErrorMessage } from "../security/redact";
 import { LocalFileStore } from "./localFileStore";
+import { scanLocalFiles } from "./localVaultScanner";
 
 export class PullEngine {
   private app: App;
@@ -68,30 +69,7 @@ export class PullEngine {
    * Scans local files in the vault.
    */
   public async scanLocalVault(): Promise<Map<string, LocalFileEntry>> {
-    const localFiles = new Map<string, LocalFileEntry>();
-    const allVaultFiles = await this.localStore.listFiles();
-
-    for (const file of allVaultFiles) {
-      if (isPathExcluded(file.path, this.settings.excludedPaths)) {
-        continue;
-      }
-
-      try {
-        const binaryContent = await this.localStore.readBinary(file.path);
-        const sha = await calculateCanonicalGitBlobSha(binaryContent, file.path);
-
-        localFiles.set(file.path, {
-          path: file.path,
-          sha,
-          size: file.size,
-          mtime: file.mtime,
-        });
-      } catch (err) {
-        console.warn(`[Vault Relay] Failed to read ${file.path}:`, sanitizeErrorMessage(err));
-      }
-    }
-
-    return localFiles;
+    return scanLocalFiles(this.localStore, await this.localStore.listFiles());
   }
 
   /**
@@ -280,6 +258,7 @@ export class PullEngine {
       skippedLocalChanged: 0,
       skippedOversized: 0,
       skippedUnsafe: 0,
+      skippedUnreadable: 0,
       failed: 0,
     };
 
@@ -351,6 +330,19 @@ export class PullEngine {
           action: "SKIP_UNSAFE",
           status: "SKIPPED",
           message: `Case collision detected: conflicts with [${colliding.join(", ")}]. Blocked for safety.`,
+        });
+        continue;
+      }
+
+      // Unreadable local file: content is unknown, so leave the file and its baseline alone
+      if (item.category === "LOCAL_UNREADABLE") {
+        counts.skippedUnreadable++;
+        results.push({
+          path,
+          action: "SKIP_UNREADABLE",
+          status: "SKIPPED",
+          remoteSha: item.remoteSha,
+          message: "Local file could not be read. Not updated or removed; its sync baseline is kept.",
         });
         continue;
       }
@@ -838,7 +830,7 @@ export class PullEngine {
     let status: "PASS" | "PASS_WITH_WARNINGS" | "FAIL" = "PASS";
     if (counts.failed > 0) {
       status = "FAIL";
-    } else if (counts.conflictsPreserved > 0 || counts.skippedOversized > 0 || counts.skippedUnsafe > 0) {
+    } else if (counts.conflictsPreserved > 0 || counts.skippedOversized > 0 || counts.skippedUnsafe > 0 || counts.skippedUnreadable > 0) {
       status = "PASS_WITH_WARNINGS";
     }
 
@@ -849,6 +841,7 @@ export class PullEngine {
     if (counts.conflictsPreserved > 0) summaryParts.push(`${counts.conflictsPreserved} conflicts preserved`);
     if (counts.skippedOversized > 0) summaryParts.push(`${counts.skippedOversized} oversized skipped`);
     if (counts.skippedUnsafe > 0) summaryParts.push(`${counts.skippedUnsafe} unsafe skipped`);
+    if (counts.skippedUnreadable > 0) summaryParts.push(`${counts.skippedUnreadable} unreadable skipped`);
     if (counts.failed > 0) summaryParts.push(`${counts.failed} failed`);
 
     const summaryMessage =

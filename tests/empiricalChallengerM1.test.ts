@@ -68,6 +68,7 @@ function makeEmptyCounts(): SyncCategoryCounts {
     UNCHANGED: 0,
     OVERSIZED: 0,
     UNSAFE: 0,
+    LOCAL_UNREADABLE: 0,
   };
 }
 

@@ -5,10 +5,18 @@ All notable changes to GitHub Vault Relay will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Current repository evidence is 44 test files and 483 passing tests; `npm run verify` passed locally on 2026-10-08. Test totals in older release entries are historical snapshots from those releases, not current totals.
+Current repository evidence is 45 test files and 512 passing tests; `npm run verify` passed locally on 2026-12-29. Test totals in older release entries are historical snapshots from those releases, not current totals.
 Paths and implementation details in older entries are historical release snapshots; the current internal path is `${app.vault.configDir}/github-vault-relay/`.
 
 ---
+
+## [Unreleased]
+
+### Fixed
+- **Unreadable Local Files**: A local file that exists but cannot be read is no longer classified as deleted. It gets its own `LOCAL_UNREADABLE` state, is skipped with a warning, keeps its sync baseline, and no longer blocks the push of other files. The dashboard names the skipped files. ([#27](https://github.com/ankhang0704/github-vault-relay/issues/27))
+
+### Documentation
+- Aligned `AGENTS.md`, the reference docs, and source header comments with the current source. ([#28](https://github.com/ankhang0704/github-vault-relay/issues/28))
 
 ## [1.2.1] - 2026-10-08
 

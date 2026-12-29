@@ -122,6 +122,9 @@ export class SyncResultModal extends Modal {
     this.createBadge(statsGrid, "Conflicts", counts.conflicts, "var(--color-red, #e74c3c)");
     this.createBadge(statsGrid, "Oversized", counts.oversized, "var(--color-purple, #9b59b6)");
     this.createBadge(statsGrid, "Unsafe", counts.unsafe, "var(--color-orange, #e67e22)");
+    if (counts.unreadable > 0) {
+      this.createBadge(statsGrid, "Unreadable", counts.unreadable, "var(--color-orange, #e67e22)");
+    }
     this.createBadge(statsGrid, "Failed", counts.failed, "var(--color-red, #c0392b)");
 
     // Actions Detail List

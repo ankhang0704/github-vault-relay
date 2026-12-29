@@ -154,15 +154,17 @@ export class UnifiedSyncEngine {
         onProgress?.({ phase: "COMPLETE", completed: 1, total: 1, message: "Repository is up to date." });
         const oversizedCount = initialPreview.items.filter((it) => it.isOversized).length;
         const unsafeCount = initialPreview.items.filter((it) => !!it.unsafeReason).length;
-        const hasWarnings = conflictItems.length > 0 || oversizedCount > 0 || unsafeCount > 0;
+        const unreadableCount = initialPreview.counts.LOCAL_UNREADABLE;
+        const hasWarnings = conflictItems.length > 0 || oversizedCount > 0 || unsafeCount > 0 || unreadableCount > 0;
+        const unreadableNote = unreadableCount > 0 ? ` ${unreadableCount} unreadable file(s) skipped.` : "";
         return {
           status: hasWarnings ? "PASS_WITH_WARNINGS" : "PASS",
           pulledCount: 0,
           pushedCount: 0,
           conflictCount: conflictItems.length,
-          skippedCount: oversizedCount + unsafeCount,
+          skippedCount: oversizedCount + unsafeCount + unreadableCount,
           summaryMessage: hasWarnings
-            ? "No safe changes to sync. Conflicts or warnings require review."
+            ? `No safe changes to sync. Conflicts or warnings require review.${unreadableNote}`
             : "No changes to sync. Repository and local vault are up to date.",
           finalReport: initialPreview,
           durationMs: Date.now() - tStart,
@@ -270,7 +272,11 @@ export class UnifiedSyncEngine {
       onProgress?.({ phase: "COMPLETE", completed: 1, total: 1, message: "Sync complete." });
 
       const totalConflicts = finalReport.counts.POTENTIAL_CONFLICT + finalReport.counts.DELETE_CONFLICT;
-      const totalSkipped = finalReport.items.filter((it) => it.isOversized).length + finalReport.items.filter((it) => !!it.unsafeReason).length;
+      const totalUnreadable = finalReport.counts.LOCAL_UNREADABLE;
+      const totalSkipped =
+        finalReport.items.filter((it) => it.isOversized).length +
+        finalReport.items.filter((it) => !!it.unsafeReason).length +
+        totalUnreadable;
 
       let status: "PASS" | "PASS_WITH_WARNINGS" = "PASS";
       if (totalConflicts > 0 || totalSkipped > 0 || pullReport?.status === "PASS_WITH_WARNINGS" || pushReport?.status === "PASS_WITH_WARNINGS") {
@@ -281,7 +287,8 @@ export class UnifiedSyncEngine {
       if (pulledCount > 0) summaryParts.push(`Pulled ${pulledCount} file(s)`);
       if (pushedCount > 0) summaryParts.push(`Pushed ${pushedCount} file(s)`);
       if (totalConflicts > 0) summaryParts.push(`${totalConflicts} conflict(s) preserved`);
-      if (totalSkipped > 0) summaryParts.push(`${totalSkipped} file(s) skipped`);
+      if (totalSkipped > totalUnreadable) summaryParts.push(`${totalSkipped - totalUnreadable} file(s) skipped`);
+      if (totalUnreadable > 0) summaryParts.push(`${totalUnreadable} unreadable file(s) skipped`);
       if (summaryParts.length === 0) summaryParts.push("Repository is up to date");
 
       return {

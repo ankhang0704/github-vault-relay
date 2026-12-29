@@ -96,6 +96,7 @@ describe("Milestone 1 Adversarial Stress Tests", () => {
         UNCHANGED: items.length,
         OVERSIZED: 0,
         UNSAFE: 0,
+        LOCAL_UNREADABLE: 0,
       },
       totalScannedLocal: items.length,
       totalScannedRemote: items.length,

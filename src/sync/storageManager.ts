@@ -5,12 +5,7 @@
  * Obsidian's hidden configuration directory (${app.vault.configDir}/github-vault-relay/).
  *
  * Ensures normal vault content is 100% clean of internal plugin files.
- * Provides idempotent, crash-safe, binary-safe migration from:
- * 1. Legacy C2/C3: VaultRoot/_vault-relay/
- * 2. Intermediate C4: ${configDir}/vault-relay/
- * 3. Intermediate plugin-dir: ${configDir}/plugins/github-vault-relay/
- *
- * Preserves user-created content under _vault-relay/ (now a normal user folder).
+ * Root _vault-relay/ is a normal user folder and is never touched.
  */
 
 import { App, TFile } from "obsidian";

@@ -237,6 +237,9 @@ export class SyncConfirmModal extends Modal {
 
       list.createDiv({ text: `• Potential conflicts (preserved to internal conflict storage): ${semantic.contentConflicts}` });
       list.createDiv({ text: `• Oversized files (>25 MiB, skipped): ${semantic.oversized}` });
+      if (semantic.unreadable > 0) {
+        list.createDiv({ text: `• Unreadable local files (skipped, kept untouched): ${semantic.unreadable}` });
+      }
       list.createDiv({ text: `• Local changes / notes kept untouched: ${semantic.totalPushMutations}` });
       list.createDiv({ text: `• Unchanged files: ${semantic.unchanged}` });
     } else {
@@ -270,6 +273,9 @@ export class SyncConfirmModal extends Modal {
 
       list.createDiv({ text: `• Conflicting files (kept untouched / not pushed): ${semantic.contentConflicts}` });
       list.createDiv({ text: `• Oversized files (>25 MiB, skipped): ${semantic.oversized}` });
+      if (semantic.unreadable > 0) {
+        list.createDiv({ text: `• Unreadable local files (skipped, kept untouched): ${semantic.unreadable}` });
+      }
       list.createDiv({ text: `• Remote notes (kept untouched): ${semantic.totalPullMutations}` });
       list.createDiv({ text: `• Unchanged files: ${semantic.unchanged}` });
     }
