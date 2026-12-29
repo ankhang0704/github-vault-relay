@@ -3,20 +3,19 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 10
+      interval: "monthly"
     groups:
-      dev-dependencies:
-        patterns:
-          - "@eslint/*"
-          - "eslint*"
-          - "vitest*"
-          - "@types/*"
-          - "typescript"
-          - "esbuild"
+      npm-minor-patch:
+        patterns: ["*"]
+    # Major versions are upgraded by hand, one at a time.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns: ["*"]
