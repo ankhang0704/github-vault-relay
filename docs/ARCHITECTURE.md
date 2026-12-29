@@ -156,7 +156,7 @@ Delete conflicts use the same revalidation principle and expose Keep File, Delet
 
 For a resulting remote file count of zero, `PushEngine` uses `CANONICAL_EMPTY_TREE_SHA` (`4b825dc642cb6eb9a060e54bf8d69288fbee4904`) directly instead of creating an empty tree through the GitHub endpoint. Creating the first file from that state uses the canonical SHA as `base_tree`. This supports an existing repository converging to zero files without `.gitkeep`; an unborn repository still requires an initial commit/branch.
 
-Remote deletion is represented in a tree update, not an HTTP DELETE. A local remote-delete pull is sent through Obsidian trash after the recovery snapshot. Deletion requires baseline proof and a user-triggered sync/confirmation boundary.
+Remote deletion is represented in a tree update, not an HTTP DELETE. A local remote-delete pull is sent through Obsidian trash after the recovery snapshot. Deletion requires baseline proof and a user-triggered sync/confirmation boundary. Automatic sync (`src/sync/autoSync.ts`) decides only when to run; it calls `UnifiedSyncEngine.executeSync()` with `automatic: true`, which holds plain deletions and returns before Pull and Push when a conflict exists. It runs only when `manualSyncTarget` in `state.json` matches the current repository and branch.
 
 ## Internal storage and recovery
 

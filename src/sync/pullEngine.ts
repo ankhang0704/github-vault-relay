@@ -39,11 +39,13 @@ import {
   PullExecutionReport,
   PullFileResult,
   RemoteBlobEntry,
+  SyncRunOptions,
   SyncStateData,
 } from "./syncTypes";
 import { sanitizeErrorMessage } from "../security/redact";
 import { LocalFileStore } from "./localFileStore";
 import { scanLocalFiles } from "./localVaultScanner";
+import { hasUnsavedEditorText } from "./openEditors";
 
 export class PullEngine {
   private app: App;
@@ -91,7 +93,8 @@ export class PullEngine {
    */
   public async executeSafePull(
     onProgress?: SyncProgressCallback,
-    existingLease?: MutationLease
+    existingLease?: MutationLease,
+    options: SyncRunOptions = {}
   ): Promise<PullExecutionReport> {
     const ownsExistingLease = ownsMutationLease(this.app, existingLease);
     const mutationLease = ownsExistingLease ? existingLease : acquireMutationLease(this.app, "Safe Pull");
@@ -119,13 +122,16 @@ export class PullEngine {
     }
 
     try {
-      return await this.executeSafePullUnlocked(onProgress);
+      return await this.executeSafePullUnlocked(onProgress, options);
     } finally {
       if (!ownsExistingLease) releaseMutationLease(mutationLease);
     }
   }
 
-  private async executeSafePullUnlocked(onProgress?: SyncProgressCallback): Promise<PullExecutionReport> {
+  private async executeSafePullUnlocked(
+    onProgress?: SyncProgressCallback,
+    options: SyncRunOptions = {}
+  ): Promise<PullExecutionReport> {
     const timestamp = Date.now();
     const branchName = this.settings.branch || "main";
 
@@ -399,6 +405,17 @@ export class PullEngine {
 
       // 7.6 Handle REMOTE_DELETED (Safe local file deletion with durable recovery)
       if (item.category === "REMOTE_DELETED") {
+        if (options.automatic && !item.movedTo) {
+          results.push({
+            path,
+            action: "SKIP_DELETION",
+            status: "SKIPPED",
+            localSha: item.localSha,
+            message: "Deletion is waiting for a manual sync.",
+          });
+          continue;
+        }
+
         // Paired move safety guard: if this deletion is part of a remote move, verify destination write succeeded
         if (item.isMove && item.movedTo) {
           const destResult = results.find((r) => r.path === item.movedTo);
@@ -442,6 +459,11 @@ export class PullEngine {
               localSha: currentSha,
               message: "File was modified locally before remote deletion could be pulled. Deletion blocked to protect local data.",
             });
+            continue;
+          }
+
+          if (hasUnsavedEditorText(this.app, path, currentBytes)) {
+            this.skipNoteBeingEdited(path, results, counts);
             continue;
           }
 
@@ -665,6 +687,11 @@ export class PullEngine {
             continue;
           }
 
+          if (hasUnsavedEditorText(this.app, path, currentDiskBytes)) {
+            this.skipNoteBeingEdited(path, results, counts);
+            continue;
+          }
+
           // Modify existing local file
           recoveryJournal = await StorageManager.beginPullWriteRecovery(
             this.app,
@@ -862,6 +889,21 @@ export class PullEngine {
       counts,
       summaryMessage,
     };
+  }
+
+  /** Leaves an open note with unsaved text alone. The next sync sees the saved text and decides. */
+  private skipNoteBeingEdited(
+    path: string,
+    results: PullFileResult[],
+    counts: PullExecutionReport["counts"]
+  ): void {
+    counts.skippedLocalChanged++;
+    results.push({
+      path,
+      action: "SKIP_LOCAL_CHANGED",
+      status: "SKIPPED",
+      message: "Note has unsaved text in the editor. Kept untouched until the next sync.",
+    });
   }
 
   /**

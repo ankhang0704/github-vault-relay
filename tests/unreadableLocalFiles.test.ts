@@ -6,9 +6,8 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { App, RequestUrlParam, RequestUrlResponse, TFile } from "obsidian";
-import { GitHubClient } from "../src/github/githubClient";
-import { calculateCanonicalGitBlobSha, calculateRawGitBlobSha } from "../src/sync/hashUtils";
+import { App, TFile } from "obsidian";
+import { calculateCanonicalGitBlobSha } from "../src/sync/hashUtils";
 import { PullEngine } from "../src/sync/pullEngine";
 import { PushEngine } from "../src/sync/pushEngine";
 import { computeSemanticPreview } from "../src/sync/semanticSummary";
@@ -16,102 +15,7 @@ import { StorageManager } from "../src/sync/storageManager";
 import { SyncEngine } from "../src/sync/syncEngine";
 import { FileSyncStateEntry } from "../src/sync/syncTypes";
 import { UnifiedSyncEngine } from "../src/sync/unifiedSyncEngine";
-
-const settings = {
-  owner: "octocat",
-  repo: "notes",
-  branch: "main",
-  excludedPaths: [".obsidian/", ".git/", "_fit/", ".trash/"],
-};
-
-const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
-const shaOf = (text: string): Promise<string> => calculateRawGitBlobSha(bytes(text));
-
-/** Minimal in-memory GitHub branch that applies pushed trees when the ref moves. */
-class FakeGitHub {
-  public readonly files = new Map<string, string>();
-  public readonly mutations: string[] = [];
-  private readonly blobs = new Map<string, Uint8Array>();
-  private pendingTree: Array<{ path: string; sha: string | null }> = [];
-  private head = "commit_0";
-
-  public async put(path: string, text: string): Promise<string> {
-    const sha = await shaOf(text);
-    this.blobs.set(sha, bytes(text));
-    this.files.set(path, sha);
-    return sha;
-  }
-
-  public client(): GitHubClient {
-    return new GitHubClient({ token: "tok", ...settings, requestFn: (params) => this.handle(params) });
-  }
-
-  private async handle(params: RequestUrlParam): Promise<RequestUrlResponse> {
-    const { url } = params;
-    const method = params.method || "GET";
-    const reply = (json: unknown): RequestUrlResponse => ({
-      status: 200,
-      headers: {},
-      text: "{}",
-      arrayBuffer: new ArrayBuffer(0),
-      json,
-    });
-
-    if (method !== "GET") {
-      this.mutations.push(`${method} ${url.replace(/^.*\/git\//, "")}`);
-      const payload = JSON.parse(String(params.body)) as {
-        content?: string;
-        tree?: Array<{ path: string; sha: string | null }>;
-        sha?: string;
-      };
-      if (url.endsWith("/git/blobs")) {
-        const content = new Uint8Array(Buffer.from(payload.content || "", "base64"));
-        const sha = await calculateRawGitBlobSha(content);
-        this.blobs.set(sha, content);
-        return reply({ sha });
-      }
-      if (url.endsWith("/git/trees")) {
-        this.pendingTree = payload.tree || [];
-        return reply({ sha: "tree_new" });
-      }
-      if (url.endsWith("/git/commits")) return reply({ sha: "commit_1", tree: { sha: "tree_new" } });
-      if (url.includes("/git/refs/heads/main")) {
-        for (const entry of this.pendingTree) {
-          if (entry.sha === null) this.files.delete(entry.path);
-          else this.files.set(entry.path, entry.sha);
-        }
-        this.head = payload.sha || this.head;
-        return reply({ ref: "refs/heads/main", object: { sha: this.head } });
-      }
-      throw new Error(`Unhandled mutation: ${method} ${url}`);
-    }
-
-    if (url.includes("/branches/main")) {
-      return reply({ name: "main", commit: { sha: this.head, commit: { tree: { sha: `tree_${this.head}` } } } });
-    }
-    if (url.includes("/git/ref/heads/main")) return reply({ ref: "refs/heads/main", object: { sha: this.head } });
-    if (url.includes("/git/commits/")) return reply({ sha: this.head, tree: { sha: `tree_${this.head}` } });
-    if (url.includes("/git/trees/")) {
-      return reply({
-        sha: `tree_${this.head}`,
-        truncated: false,
-        tree: Array.from(this.files, ([path, sha]) => ({
-          path,
-          sha,
-          type: "blob",
-          mode: "100644",
-          size: this.blobs.get(sha)?.byteLength ?? 0,
-        })),
-      });
-    }
-    if (url.includes("/git/blobs/")) {
-      const content = this.blobs.get(url.split("/git/blobs/")[1].split("?")[0]);
-      if (!content) throw new Error(`Unknown blob: ${url}`);
-      return reply({ encoding: "base64", content: Buffer.from(content).toString("base64"), size: content.byteLength });
-    }
-    throw new Error(`Unhandled request: ${method} ${url}`);
-  }
-}
+import { bytes, FakeGitHub, settings, shaOf } from "./helpers/fakeGitHub";
 
 /** Makes every read of `path` fail while the file stays listed and present. */
 function makeUnreadable(app: App, path: string): () => void {

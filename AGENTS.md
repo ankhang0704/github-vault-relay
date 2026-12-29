@@ -31,11 +31,12 @@ Preserve the current Vault Relay safety model:
 - no silent overwrite
 - preserve conflicts
 - revalidate remote HEAD before writes
-- delete a file only when a synced baseline proves it was removed on the other side, and only in a sync the user started; if the remaining copy changed, keep it and ask
+- delete a file only when a synced baseline proves it was removed on the other side, and only in a sync the user started; if the remaining copy changed, keep it and ask. Automatic sync may remove only the old path of an exact move whose new path is already written
 - the live `app.vault.configDir` (usually `.obsidian/`), `.git/`, `.trash/`, `_fit/` remain excluded by default
 - `_vault-relay/` is user content: sync it like any other folder, and never write to it or clean it up
 - an unreadable local file is skipped with a warning; never treat it as deleted
-- manual sync must be proven before auto-sync
+- automatic sync is off by default, runs only while Obsidian is open and only after a manual sync with the same repository and branch, and stops when a conflict needs review
+- never overwrite a note that has unsaved text in an open editor
 - PAT must never appear in logs/errors
 - no Node-only runtime APIs on mobile
 - no native Git/isomorphic-git unless explicitly approved

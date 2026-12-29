@@ -24,7 +24,15 @@ import { SyncEngine } from "./syncEngine";
 import { PullEngine } from "./pullEngine";
 import { PushEngine } from "./pushEngine";
 import { StorageManager } from "./storageManager";
-import { SyncPreviewReport, PullExecutionReport, PushExecutionReport } from "./syncTypes";
+import {
+  PullExecutionReport,
+  PushExecutionReport,
+  SyncPreviewItem,
+  SyncPreviewReport,
+  SyncRunOptions,
+} from "./syncTypes";
+import { isPlainDeletion } from "./autoSync";
+import { getSyncTarget } from "./syncState";
 import { SyncProgressCallback } from "./progressTypes";
 import {
   acquireMutationLease,
@@ -64,15 +72,27 @@ export class UnifiedSyncEngine {
     return this.isSyncing;
   }
 
+  /** Lets automatic sync run for this repository and branch from now on. */
+  private async rememberManualSync(): Promise<void> {
+    const state = await StorageManager.loadState(this.app);
+    const target = getSyncTarget(this.settings);
+    if (state.manualSyncTarget === target) return;
+    state.manualSyncTarget = target;
+    await StorageManager.saveState(this.app, state);
+  }
+
   /**
    * Executes unified safe synchronization.
    */
-  public async executeSync(onProgress?: SyncProgressCallback): Promise<UnifiedSyncResult> {
+  public async executeSync(
+    onProgress?: SyncProgressCallback,
+    options: SyncRunOptions = {}
+  ): Promise<UnifiedSyncResult> {
     if (this.isSyncing) {
       throw new Error("A sync operation is already in progress. Please wait for it to complete.");
     }
 
-    const mutationLease = acquireMutationLease(this.app, "Unified Sync");
+    const mutationLease = acquireMutationLease(this.app, options.automatic ? "Automatic Sync" : "Unified Sync");
     if (!mutationLease) {
       throw new Error(
         `Another vault mutation is already in progress (${getActiveMutationLabel(this.app) || "unknown operation"}). Please wait for it to complete.`
@@ -89,23 +109,37 @@ export class UnifiedSyncEngine {
 
       // 1. Initial Fresh Scan
       onProgress?.({ phase: "SCANNING", completed: 0, total: 1, message: "Scanning vault and remote repository..." });
-      const initialPreview = await syncEngine.generatePreview(true);
+      // An automatic run often finds nothing to do, so its first scan may reuse cached hashes.
+      // Pull and Push read the files again before they change anything.
+      const initialPreview = await syncEngine.generatePreview(!options.automatic);
+      const isActionable = (it: SyncPreviewItem): boolean => !(options.automatic && isPlainDeletion(it));
 
       const pullItems = initialPreview.items.filter(
         (it) =>
-          it.category === "REMOTE_ONLY" ||
-          it.category === "REMOTE_CHANGED" ||
-          it.category === "REMOTE_DELETED"
+          isActionable(it) &&
+          (it.category === "REMOTE_ONLY" || it.category === "REMOTE_CHANGED" || it.category === "REMOTE_DELETED")
       );
       const pushItems = initialPreview.items.filter(
         (it) =>
-          it.category === "LOCAL_ONLY" ||
-          it.category === "LOCAL_CHANGED" ||
-          it.category === "LOCAL_DELETED"
+          isActionable(it) &&
+          (it.category === "LOCAL_ONLY" || it.category === "LOCAL_CHANGED" || it.category === "LOCAL_DELETED")
       );
       const conflictItems = initialPreview.items.filter(
         (it) => it.category === "POTENTIAL_CONFLICT" || it.category === "DELETE_CONFLICT"
       );
+
+      if (options.automatic && conflictItems.length > 0) {
+        return {
+          status: "ABORTED",
+          pulledCount: 0,
+          pushedCount: 0,
+          conflictCount: conflictItems.length,
+          skippedCount: 0,
+          summaryMessage: `Automatic sync is paused: ${conflictItems.length} conflict(s) need review.`,
+          finalReport: initialPreview,
+          durationMs: Date.now() - tStart,
+        };
+      }
 
       // Check if any converged deletions need baseline pruning even if no active mutations
       const convergedDeleted = initialPreview.items.filter((it) => it.category === "DELETED");
@@ -151,6 +185,7 @@ export class UnifiedSyncEngine {
 
       // Check if anything is eligible to sync
       if (pullItems.length === 0 && pushItems.length === 0) {
+        if (!options.automatic) await this.rememberManualSync();
         onProgress?.({ phase: "COMPLETE", completed: 1, total: 1, message: "Repository is up to date." });
         const oversizedCount = initialPreview.items.filter((it) => it.isOversized).length;
         const unsafeCount = initialPreview.items.filter((it) => !!it.unsafeReason).length;
@@ -177,7 +212,7 @@ export class UnifiedSyncEngine {
       // 2. Safe Pull Phase (if remote changes exist)
       if (pullItems.length > 0) {
         onProgress?.({ phase: "PLANNING", completed: 0, total: pullItems.length, message: `Preparing to pull ${pullItems.length} file(s)...` });
-        pullReport = await pullEngine.executeSafePull(onProgress, mutationLease);
+        pullReport = await pullEngine.executeSafePull(onProgress, mutationLease, options);
         pulledCount = pullReport.counts.pulledCreated + pullReport.counts.pulledUpdated + pullReport.counts.pulledDeleted;
 
         if (pullReport.status === "FAIL" || pullReport.status === "ABORTED") {
@@ -208,9 +243,8 @@ export class UnifiedSyncEngine {
 
       const freshPushItems = midPreview.items.filter(
         (it) =>
-          it.category === "LOCAL_ONLY" ||
-          it.category === "LOCAL_CHANGED" ||
-          it.category === "LOCAL_DELETED"
+          isActionable(it) &&
+          (it.category === "LOCAL_ONLY" || it.category === "LOCAL_CHANGED" || it.category === "LOCAL_DELETED")
       );
 
       let pushReport: PushExecutionReport | undefined;
@@ -219,7 +253,7 @@ export class UnifiedSyncEngine {
       // 4. Safe Push Phase (if local changes exist after pull)
       if (freshPushItems.length > 0) {
         onProgress?.({ phase: "PLANNING", completed: 0, total: freshPushItems.length, message: `Preparing to push ${freshPushItems.length} file(s)...` });
-        pushReport = await pushEngine.executeSafePush(onProgress, mutationLease);
+        pushReport = await pushEngine.executeSafePush(onProgress, mutationLease, options);
         pushedCount = pushReport.counts.pushedCreated + pushReport.counts.pushedUpdated + pushReport.counts.pushedDeleted;
 
         if (pushReport.status === "FAIL" || pushReport.status === "ABORTED") {
@@ -269,6 +303,7 @@ export class UnifiedSyncEngine {
         }
       }
 
+      if (!options.automatic) await this.rememberManualSync();
       onProgress?.({ phase: "COMPLETE", completed: 1, total: 1, message: "Sync complete." });
 
       const totalConflicts = finalReport.counts.POTENTIAL_CONFLICT + finalReport.counts.DELETE_CONFLICT;

@@ -189,6 +189,7 @@ export interface MockVault {
   adapter: MockFileSystemAdapter;
   configDir?: string;
   delete: (file: TFile | TFolder) => Promise<void>;
+  on: (name: string, callback: () => void) => { name: string; callback: () => void };
 }
 
 export class MockLocalStorage implements Storage {
@@ -273,8 +274,31 @@ export class MockSecretStorage {
   }
 }
 
+export class MarkdownView {
+  constructor(
+    public file: { path: string } | null,
+    public text: string
+  ) {}
+  getViewData(): string {
+    return this.text;
+  }
+}
+
+export class MockWorkspace {
+  leaves: Array<{ view: unknown }> = [];
+  /** Tests call these to simulate Obsidian finishing its startup. */
+  layoutReadyCallbacks: Array<() => void> = [];
+  iterateAllLeaves(callback: (leaf: { view: unknown }) => void): void {
+    this.leaves.forEach(callback);
+  }
+  onLayoutReady(callback: () => void): void {
+    this.layoutReadyCallbacks.push(callback);
+  }
+}
+
 export class App {
   secretStorage: MockSecretStorage = new MockSecretStorage();
+  workspace: MockWorkspace = new MockWorkspace();
   vault: MockVault;
   fileManager: {
     trashFile: (file: TFile) => Promise<void>;
@@ -358,6 +382,7 @@ export class App {
         return tf;
       },
       configDir: ".obsidian",
+      on: (name: string, callback: () => void) => ({ name, callback }),
       delete: async (file: TFile | TFolder) => {
         filesMap.delete(file.path);
         for (const k of Array.from(filesMap.keys())) {
@@ -396,6 +421,8 @@ export class Plugin {
   }
   loadData = async (): Promise<unknown> => ({});
   saveData = async (_data: unknown): Promise<void> => {};
+  registerEvent = (_ref: unknown): void => {};
+  registerDomEvent = (_el: unknown, _type: string, _callback: () => void): void => {};
   addSettingTab = (_settingTab: PluginSettingTab): void => {};
   addRibbonIcon = (_icon: string, _title: string, _callback: () => void): HTMLElement => ({}) as HTMLElement;
   addCommand = (_command: CommandConfig): CommandConfig => _command;
@@ -508,6 +535,13 @@ export interface MockButtonComponent {
   onClick: (fn: () => void | Promise<void>) => MockButtonComponent;
 }
 
+export interface MockToggleComponent {
+  toggleEl: MockElement;
+  setValue: (v: boolean) => MockToggleComponent;
+  getValue: () => boolean;
+  onChange: (fn: (v: boolean) => void) => MockToggleComponent;
+}
+
 export interface MockDropdownComponent {
   selectEl: MockElement;
   addOption: (val: string, display: string) => MockDropdownComponent;
@@ -598,6 +632,22 @@ export class Setting {
       },
     };
     cb(buttonComponent);
+    return this;
+  }
+
+  addToggle(cb: (toggle: MockToggleComponent) => void): this {
+    const toggleEl = this.controlEl.createEl("input", { attr: { type: "checkbox" } });
+    let val = false;
+    const toggleComponent: MockToggleComponent = {
+      toggleEl,
+      setValue: (v: boolean) => { val = v; return toggleComponent; },
+      getValue: () => val,
+      onChange: (fn: (v: boolean) => void) => {
+        toggleEl.onchange = () => { val = !val; fn(val); };
+        return toggleComponent;
+      },
+    };
+    cb(toggleComponent);
     return this;
   }
 

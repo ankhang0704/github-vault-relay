@@ -41,6 +41,8 @@ export interface VaultRelaySettings {
   excludedPaths: string[];
   secretKey?: string;
   settingsVersion?: number;
+  /** Automatic sync on this device. Unset means off. */
+  autoSync?: boolean;
 }
 
 export const DEFAULT_SETTINGS: VaultRelaySettings = {
@@ -290,6 +292,23 @@ export class VaultRelaySettingTab extends PluginSettingTab {
         type: "group",
         heading: "Diagnostics & Sync",
         items: [
+          {
+            name: "Automatic sync",
+            desc: "Pull when Obsidian opens or returns to the foreground, and push 30 seconds after your last change. Deletions and conflicts wait for you. Run one manual sync first. This applies to this device only.",
+            render: (setting: Setting) => {
+              setting.addToggle((toggle) => {
+                toggle.setValue(this.plugin.settings.autoSync === true).onChange((value) => {
+                  this.plugin.settings.autoSync = value;
+                  void this.plugin
+                    .saveSettings()
+                    .then(() => this.plugin.runAutoSync())
+                    .catch((err) => {
+                      console.warn("[GitHub Vault Relay] Failed to save settings:", sanitizeErrorMessage(err));
+                    });
+                });
+              });
+            },
+          },
           {
             name: "Sync Operations",
             desc: "Open the primary sync dashboard or run individual safe pull/push operations.",

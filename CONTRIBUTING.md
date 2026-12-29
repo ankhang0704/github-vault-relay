@@ -1,6 +1,6 @@
 # Contributing to GitHub Vault Relay
 
-Vault Relay is a conservative, user-triggered GitHub bridge for Obsidian mobile and desktop. When state is ambiguous, preserve it and make the failure explicit.
+Vault Relay is a conservative GitHub bridge for Obsidian mobile and desktop. When state is ambiguous, preserve it and make the failure explicit.
 
 ## Prerequisites and gates
 
@@ -22,7 +22,7 @@ npm run verify
 
 1. Branch updates use `force: false`; never add force-push behavior.
 2. Remote writes use Git Data API blobs, trees, commits, and refs; do not add GitHub `DELETE` or `PUT /contents` calls.
-3. Sync remains explicitly user-triggered; no background daemon or sync-on-save.
+3. Automatic sync stays off by default. It never applies a plain deletion, stops when a conflict needs review, and uses the same Pull and Push engines as a manual sync.
 4. Active PAT storage remains Obsidian `SecretStorage` under `github-vault-relay-pat`.
 5. Content and deletion conflicts are preserved until explicit resolution.
 6. Do not introduce Node-only runtime APIs or native Git/isomorphic-git dependencies into the plugin runtime.
@@ -31,7 +31,7 @@ npm run verify
 
 ## Feature freeze
 
-Do not submit background/scheduled sync, sync-on-save, implicit/unverified deletion, alternative Git hosts, native Git, or isomorphic-git. Contributions should target correctness, recovery, performance, security, accessibility, or documentation.
+Do not submit sync on every save, implicit/unverified deletion, alternative Git hosts, native Git, or isomorphic-git. Contributions should target correctness, recovery, performance, security, accessibility, or documentation.
 
 ## AI-assisted engineering and ownership
 
