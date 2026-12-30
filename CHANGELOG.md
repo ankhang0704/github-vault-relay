@@ -10,7 +10,7 @@ Paths and implementation details in older entries are historical release snapsho
 
 ---
 
-## [Unreleased]
+## [1.3.1] - 2026-12-30
 
 ### Fixed
 - **Keep File**: Resolving a delete conflict no longer overwrites a note that was created again at the same path after the review.
