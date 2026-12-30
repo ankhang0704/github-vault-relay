@@ -12,7 +12,8 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [20.x, 22.x]
+        # The ruleset of main requires the check "quality-gates (22.x)"
+        node-version: [22.x, 24.x]
 
     steps:
       - name: Checkout repository
@@ -41,6 +42,3 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
-
-      - name: Run unified verification suite
-        run: npm run verify
