@@ -12,6 +12,7 @@ import { GitHubClient } from "../github/githubClient";
 import { VaultRelaySettings } from "../settings";
 import { StorageManager } from "./storageManager";
 import { calculateCanonicalGitBlobSha } from "./hashUtils";
+import { getSyncTarget } from "./syncState";
 import { PushEngine } from "./pushEngine";
 import { SyncPreviewReport } from "./syncTypes";
 import { sanitizeErrorMessage } from "../security/redact";
@@ -35,6 +36,8 @@ export interface ConflictRecord {
   detectedAt: number;
   snapshotPath?: string;
   conflictType?: "CONTENT" | "DELETE_LOCAL_REMOTE_MODIFIED" | "DELETE_REMOTE_LOCAL_MODIFIED";
+  /** Repository and branch the conflict was found in. Missing in records from 1.2.1 and earlier. */
+  target?: string;
 }
 
 export function isConflictRecord(val: unknown): val is ConflictRecord {
@@ -126,9 +129,16 @@ export class ConflictManager {
   }
 
   /**
-   * Loads all active conflict records from internal storage.
+   * Loads the active conflict records of the current repository and branch. Records of another
+   * target, or without one, are never offered: a file missing here would look deleted. A preview
+   * records every conflict that still exists again.
    */
   public async loadConflictRecords(): Promise<ConflictRecord[]> {
+    const target = getSyncTarget(this.settings);
+    return (await this.readAllRecords()).filter((record) => record.target === target);
+  }
+
+  private async readAllRecords(): Promise<ConflictRecord[]> {
     await StorageManager.recoverAtomicStorage(this.app);
     const metaPath = this.getMetadataPath();
     if (await this.app.vault.adapter.exists(metaPath)) {
@@ -148,10 +158,15 @@ export class ConflictManager {
   }
 
   /**
-   * Saves conflict records to internal storage.
+   * Replaces the conflict records of the current repository and branch. Other records stay on disk.
    */
   public async saveConflictRecords(records: ConflictRecord[]): Promise<void> {
-    await StorageManager.saveConflictRecords(this.app, records);
+    const target = getSyncTarget(this.settings);
+    const others = (await this.readAllRecords()).filter((record) => record.target !== target);
+    await StorageManager.saveConflictRecords(this.app, [
+      ...others,
+      ...records.map((record) => ({ ...record, target })),
+    ]);
   }
 
   /**
