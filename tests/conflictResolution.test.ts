@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { App } from "obsidian";
+import { App, MarkdownView } from "obsidian";
 import { ConflictManager, ConflictRecord } from "../src/sync/conflictManager";
 import { GitHubClient } from "../src/github/githubClient";
 import { StorageManager } from "../src/sync/storageManager";
 import { calculateCanonicalGitBlobSha, calculateRawGitBlobSha } from "../src/sync/hashUtils";
+import { SyncEngine } from "../src/sync/syncEngine";
+import { UnifiedSyncEngine } from "../src/sync/unifiedSyncEngine";
+import { FakeGitHub, settings as connection } from "./helpers/fakeGitHub";
 
 describe("Conflict Resolution Engine (CONFLICT-001..008)", () => {
   let app: App;
@@ -364,5 +367,82 @@ describe("Conflict Resolution Engine (CONFLICT-001..008)", () => {
     const createdBinary = await app.vault.adapter.readBinary(keepBothRes.copyPath!);
     expect(new Uint8Array(createdBinary)).toEqual(remoteBytes);
     expect(new Uint8Array(await app.vault.readBinary(file))).toEqual(localBytes);
+  });
+});
+
+describe("Conflict resolution keeps newer local text (CONFLICT-101..104)", () => {
+  let app: App;
+  let github: FakeGitHub;
+
+  const review = async (): Promise<{ manager: ConflictManager; record: ConflictRecord }> => {
+    const client = github.client();
+    const manager = new ConflictManager(app, connection, client);
+    const report = await new SyncEngine(app, connection, client).generatePreview(true);
+    const [record] = await manager.syncWithPreviewReport(report);
+    return { manager, record };
+  };
+  const typeWithoutSaving = (path: string, text: string): void => {
+    const View = MarkdownView as unknown as new (file: { path: string }, text: string) => MarkdownView;
+    (app.workspace as unknown as { leaves: unknown[] }).leaves = [{ view: new View({ path }, text) }];
+  };
+
+  beforeEach(async () => {
+    app = new App();
+    github = new FakeGitHub();
+    await app.vault.adapter.write("a.md", "note a");
+    await app.vault.adapter.write("b.md", "note b, longer");
+    await new UnifiedSyncEngine(app, connection, github.client()).executeSync();
+  });
+
+  it("CONFLICT-101: Keep File does not overwrite a note created again after the review", async () => {
+    await app.vault.adapter.remove("a.md");
+    await github.commit("a.md", "edited on GitHub");
+    const { manager, record } = await review();
+    expect(record.conflictType).toBe("DELETE_LOCAL_REMOTE_MODIFIED");
+    await app.vault.adapter.write("a.md", "written again here");
+
+    expect((await manager.resolveKeepFile(record)).success).toBe(false);
+    expect(await app.vault.adapter.read("a.md")).toBe("written again here");
+    expect(await manager.loadConflictRecords()).toHaveLength(1);
+  });
+
+  it("CONFLICT-102: Use Remote does not overwrite a note with unsaved text in an open editor", async () => {
+    await app.vault.adapter.write("a.md", "edited here");
+    await github.commit("a.md", "edited on GitHub");
+    const { manager, record } = await review();
+    typeWithoutSaving("a.md", "edited here, still typing");
+
+    expect((await manager.resolveUseRemote(record)).success).toBe(false);
+    expect(await app.vault.adapter.read("a.md")).toBe("edited here");
+    expect(await manager.loadConflictRecords()).toHaveLength(1);
+
+    // Once the editor has saved the reviewed text, the same choice works
+    typeWithoutSaving("a.md", "edited here");
+    expect((await manager.resolveUseRemote(record)).success).toBe(true);
+    expect(await app.vault.adapter.read("a.md")).toBe("edited on GitHub");
+  });
+
+  it("CONFLICT-103: Use Remote does not overwrite a note saved while the remote version downloads", async () => {
+    await app.vault.adapter.write("a.md", "edited here");
+    await github.commit("a.md", "edited on GitHub");
+    const { manager, record } = await review();
+    github.beforeRequest = (_method, url) => {
+      if (url.includes("/git/blobs/")) void app.vault.adapter.write("a.md", "edited here, then saved");
+    };
+
+    expect((await manager.resolveUseRemote(record)).success).toBe(false);
+    expect(await app.vault.adapter.read("a.md")).toBe("edited here, then saved");
+  });
+
+  it("CONFLICT-104: Delete File does not remove a note with unsaved text in an open editor", async () => {
+    await app.vault.adapter.write("a.md", "edited here");
+    github.files.delete("a.md");
+    await github.commit("c.md", "note c");
+    const { manager, record } = await review();
+    expect(record.conflictType).toBe("DELETE_REMOTE_LOCAL_MODIFIED");
+    typeWithoutSaving("a.md", "edited here, still typing");
+
+    expect((await manager.resolveDeleteFile(record)).success).toBe(false);
+    expect(await app.vault.adapter.read("a.md")).toBe("edited here");
   });
 });
