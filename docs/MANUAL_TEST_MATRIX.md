@@ -1,12 +1,9 @@
 # GitHub Vault Relay: Real-Device Manual Acceptance Test Matrix
 
 > **Executable Protocol for Real Runtime Acceptance of the current release**
-> **Target Release:** `1.0.6` Stable Release
-> **Build Identity:**  
-> - Version: `1.0.6`
-> - `manifest.json` Length: 350 bytes
-> - `styles.css` Length: 4,222 bytes
-> **Automated baseline:** `npm run verify` PASS on 2026-09-07; 44 test files / 480 passing tests.
+> **Target Release:** `1.3.1`
+> **Build Identity:** compare the SHA-256 of `main.js`, `manifest.json`, and `styles.css` with the digests on the [release page](https://github.com/ankhang0704/github-vault-relay/releases/tag/1.3.1).
+> **Automated baseline:** see [Verification evidence](PROJECT_SOURCE_OF_TRUTH.md#verification-evidence).
 
 ## 1.3.1 Release-Gate Physical Sign-Off
 
@@ -31,7 +28,7 @@ This records the supplied acceptance truth. Device model, OS build, and timestam
 
 ## Final Product Closure Checklist (maintainer execution required)
 
-Run these five scenarios on a real iPhone with Obsidian Mobile and record the evidence below. The targeted 1.0.5 release-gate sign-off above is complete; rows below remain `NOT RUN` unless explicitly executed and recorded.
+Run these five scenarios on a real iPhone with Obsidian Mobile and record the evidence below. The release sign-offs above are overall results; rows below remain `NOT RUN` unless explicitly executed and recorded.
 
 | ID | Scenario | Expected evidence | Status |
 | :--- | :--- | :--- | :--- |
@@ -64,7 +61,7 @@ Execute this focused UI validation first before resuming runtime acceptance:
 ## Acceptance Execution Instructions
 1. This test matrix must be executed twice:
    - **Track A:** Obsidian Desktop on Windows 10/11
-   - **Track B:** Obsidian Mobile on iOS (iPhone / iPad) installed via BRAT
+   - **Track B:** Obsidian Mobile on iOS (iPhone / iPad)
 2. Do **NOT** mark any test as `PASS` or `FAIL` until physically tested on the real device.
 3. Every test starts in the `NOT RUN` state.
 4. Record actual outcomes, timestamps, and device details in the `ACTUAL RESULT` and `NOTES` columns.
@@ -77,7 +74,7 @@ Execute this focused UI validation first before resuming runtime acceptance:
 
 | ID | Test Scenario | Precondition | Action | Expected Result | Actual Result | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RT-01** | Install/update exact 1.0.5 release | Clean test vault or earlier version | Copy `main.js`, `manifest.json`, `styles.css` to `<configDir>/plugins/github-vault-relay/`; enable plugin | Plugin loads with version 1.0.5 and minimum Obsidian version 1.11.4; console has zero fatal errors; SHA-256 matches build identity | | **NOT RUN** | |
+| **RT-01** | Install/update the target release | Clean test vault or earlier version | Copy `main.js`, `manifest.json`, `styles.css` to `<configDir>/plugins/github-vault-relay/`; enable plugin | Plugin loads with the target version and minimum Obsidian version 1.11.4; console has zero fatal errors; SHA-256 matches build identity | | **NOT RUN** | |
 | **RT-02** | Connection / PAT persistence | Test GitHub repo with fine-grained PAT | Enter PAT in Settings -> Connection Wizard; click **Save & Connect** | Repositories and branches discovered; repo selected; PAT stored in SecretStorage; restarts without re-prompting | | **NOT RUN** | |
 | **RT-03** | Remote-only Pull | A new note `remote-sample.md` created directly on GitHub | Open Sync Dashboard -> Click **Sync** (or Safe Pull) | Note is downloaded to local vault; content is byte/LF identical; classified as `UNCHANGED` on subsequent scan | | **NOT RUN** | |
 | **RT-04** | Local-only Push | A new note `local-sample.md` created in Obsidian vault | Open Sync Dashboard -> Click **Sync** | Single Git commit created on GitHub; branch ref updated (`force: false`); file appears on GitHub | | **NOT RUN** | |
@@ -112,11 +109,11 @@ Execute this focused UI validation first before resuming runtime acceptance:
 
 ---
 
-## Track B: Real iPhone Mobile Acceptance (via BRAT)
+## Track B: Real iPhone Mobile Acceptance
 
 | ID | Test Scenario | Precondition | Action | Expected Result | Actual Result | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RT-01** | Install exact 1.0.5 release via BRAT | Obsidian on iOS with BRAT installed | BRAT -> Add Beta Plugin -> `https://github.com/ankhang0704/github-vault-relay` | BRAT downloads release 1.0.5 assets; plugin enables cleanly on iPhone | | **NOT RUN** | |
+| **RT-01** | Install/update the target release | Obsidian on iOS | Community plugins -> Browse -> **GitHub Vault Relay**, or BRAT with `https://github.com/ankhang0704/github-vault-relay` | The target version is installed; plugin enables cleanly on iPhone | | **NOT RUN** | |
 | **RT-02** | Connection / PAT persistence | Mobile vault | Paste fine-grained PAT; click **Save & Connect** | Discovers repos/branches; token stored by Obsidian SecretStorage; survives iOS app restart | | **NOT RUN** | |
 | **RT-03** | Remote-only Pull | Note created on GitHub | Open Sync Dashboard -> Tap **Sync** | Note downloaded to iPhone; displays properly in Obsidian Mobile | | **NOT RUN** | |
 | **RT-04** | Local-only Push | Note written on iPhone | Open Sync Dashboard -> Tap **Sync** | Single Git commit pushed to GitHub over cellular/Wi-Fi; ref updated safely | | **NOT RUN** | |
@@ -165,10 +162,29 @@ Execute this focused UI validation first before resuming runtime acceptance:
 
 ---
 
-## Acceptance Sign-Off
+## Track D: Automatic Sync, Repository Change, and Unsaved Text
 
-### Acceptance Sign-Off
+Run these on both platforms with a throwaway vault and repository, and record the device in the notes. The behavior exists since 1.3.0; D-08 to D-10 need 1.3.1.
+
+| ID | Test Scenario | Precondition | Action | Expected Result | Actual Result | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **D-01** | Automatic sync needs a manual sync first | Connection set up; no sync yet | Turn on **Automatic sync** | A notice asks for one manual sync; nothing changes on either side | | **NOT RUN** | |
+| **D-02** | Automatic push after an edit | Automatic sync on; one manual sync done | Edit a note and wait 30 seconds | One commit with the edit appears on GitHub | | **NOT RUN** | |
+| **D-03** | Leave the app and return | Automatic sync on | Edit a note, leave Obsidian at once, then reopen it | The edit reaches GitHub after the return; no note is lost | | **NOT RUN** | |
+| **D-04** | Deletions wait | Automatic sync on; one synced note | Delete the note in Obsidian and wait 30 seconds | A notice asks to confirm the deletion; the note stays on GitHub until a sync from the dashboard | | **NOT RUN** | |
+| **D-05** | A conflict pauses automatic sync | Automatic sync on | Edit the same note on GitHub and on the device | A notice asks for a review; both versions stay as they are | | **NOT RUN** | |
+| **D-06** | Change the repository | Vault synced with repository A | Select repository B, which holds different notes, and sync | Local notes stay and are uploaded; a different note at the same path becomes a conflict | | **NOT RUN** | |
+| **D-07** | Old conflicts after a change | An open conflict in repository A | Select repository B and open the conflict review | The conflict from A is not listed; it is offered again after changing back to A | | **NOT RUN** | |
+| **D-08** | Use Remote with unsaved text | A content conflict; the note open in an editor | Choose **Use Remote** within 2 seconds of typing in the note | A message says that nothing was changed; the typed text stays | | **NOT RUN** | |
+| **D-09** | Delete File with unsaved text | A note deleted on GitHub and edited locally; open in an editor | Choose **Delete File** within 2 seconds of typing in the note | A message says that nothing was changed; the note stays | | **NOT RUN** | |
+| **D-10** | Keep File when the note exists again | A note deleted locally and edited on GitHub; conflict review open | Create the file again outside Obsidian, then choose **Keep File** | A message says that nothing was overwritten; the new local file stays | | **NOT RUN** | |
+
+D-08 and D-09 depend on timing, because Obsidian saves an open note about 2 seconds after the last change. Automated tests cover both.
+
+---
+
+## Acceptance Sign-Off
 
 All rows above start as `NOT RUN`. A maintainer may replace a row's status only after recording the device, Obsidian version, build identity, timestamp, actual result, and notes.
 
-Automated tests cover the implementation; they do not replace physical acceptance. The canonical 1.0.5 release-gate status is **real-device acceptance: PASS** for the eight supplied platform/category checks above. Rows not included in that sign-off remain **NOT RUN**.
+Automated tests cover the implementation; they do not replace physical acceptance. The recorded real-device results are the 1.0.5, 1.3.0, and 1.3.1 sign-offs at the top of this page. Rows not included in that sign-off remain **NOT RUN**.

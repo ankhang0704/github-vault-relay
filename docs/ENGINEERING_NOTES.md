@@ -94,7 +94,7 @@ It reads the configured branch/tree, filters paths and size, scans local files, 
 
 ### 22. What protects a local file during Pull?
 
-Before a remote update, Pull checks that the local file still matches the reviewed local SHA. It creates a pull recovery journal and optional original backup, writes verified content, rereads it, and only then prepares the baseline update.
+Before a remote update, Pull checks that the local file still matches the reviewed local SHA and that no open editor holds unsaved text for it. It creates a pull recovery journal and optional original backup, writes verified content, rereads it, and only then prepares the baseline update.
 
 ### 23. What happens if Pull is interrupted after a local write?
 
@@ -160,7 +160,7 @@ Only for one-time migration and cleanup of legacy values. The active path reads/
 
 ### 38. What does redaction cover?
 
-`redact.ts` covers a configured token, GitHub PAT patterns, legacy token patterns, Bearer credentials, authorization headers, and token-like URL parameters in sanitized text. Some diagnostic console calls still pass caught error objects directly, so blanket redaction of every console diagnostic remains open.
+`redact.ts` covers a configured token, GitHub PAT patterns, legacy token patterns, Bearer credentials, authorization headers, and token-like URL parameters in sanitized text. Question 48 covers how caught errors reach it.
 
 ### 39. How are text and binary files different?
 
@@ -190,7 +190,7 @@ External writers may advance the branch. Vault Relay reads the new ref/tree, cla
 
 ### 45. What is the difference between automated and manual evidence?
 
-The current automated baseline is 43 test files and 473 passing tests, checked by `npm run verify`. Real Windows/iOS behavior is a separate manual protocol in `MANUAL_TEST_MATRIX.md`; a passing Vitest run must not be described as a real-device PASS.
+`npm run verify` checks the automated baseline; the current totals are in `PROJECT_SOURCE_OF_TRUTH.md`. Real Windows/iOS behavior is a separate manual protocol in `MANUAL_TEST_MATRIX.md`; a passing Vitest run must not be described as a real-device PASS.
 
 ### 46. What should a maintainer say when a sync fails after Pull?
 
@@ -203,3 +203,15 @@ Say exactly what the result reports: Pull may have succeeded and remains applied
 ### 48. How are diagnostic errors kept safe?
 
 Caught errors and error-like objects are converted with `sanitizeErrorMessage()` before console warnings, storage diagnostics, or user-facing notices. The sanitizer covers configured PATs, GitHub PAT patterns, bearer values, authorization headers, and token-like URL parameters. `tests/finalClosure.test.ts` also audits production diagnostic call sites for direct caught-error logging.
+
+### 49. What does automatic sync add?
+
+Only the decision of when to sync. `src/sync/autoSync.ts` runs when Obsidian opens, when it returns to the foreground, and 30 seconds after the last vault change (`AUTO_SYNC_QUIET_MS`). It calls the same `UnifiedSyncEngine.executeSync()` with `automatic: true`, which holds plain deletions and stops before Pull and Push when a conflict exists. It is off by default and waits until one manual sync has recorded the current repository and branch in `manualSyncTarget`. `tests/autoSync.test.ts` covers these rules.
+
+### 50. What happens when the repository or branch changes?
+
+The baseline proves nothing about another repository. `state.json` and every conflict record store the target they belong to, built by `getSyncTarget()` as `owner/repo@branch`. `StorageManager.loadStateFor()` returns an empty baseline for any other target, so notes on one side are copied and different notes at the same path become conflicts. `ConflictManager` lists only the conflicts of the current target and keeps the others on disk. See `tests/repositorySwitch.test.ts`.
+
+### 51. How is text that is not saved yet protected?
+
+Obsidian saves an open note about 2 seconds after the last change, so the file on disk can be older than the editor. `hasUnsavedEditorText()` in `src/sync/openEditors.ts` compares the two. Pull leaves such a note for the next sync. Use Remote and Delete File stop with a message. Use Remote checks before and after its download, and Keep File stops if a local file exists again right before the write. See `tests/conflictResolution.test.ts`.

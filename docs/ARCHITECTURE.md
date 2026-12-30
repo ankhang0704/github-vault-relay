@@ -21,6 +21,7 @@ The plugin is an HTTPS bridge. It does not run Git or a Git emulator in the mobi
 ```mermaid
 flowchart TD
     UI[src/ui + src/main.ts] --> Lease[MutationCoordinator]
+    Auto[AutoSync] --> Unified
     Lease --> Unified[UnifiedSyncEngine]
     Unified --> Classifier[syncClassifier]
     Unified --> Pull[PullEngine]
@@ -43,6 +44,7 @@ flowchart TD
 - `PullEngine` applies verified remote content and remote deletion/move operations.
 - `PushEngine` creates Git objects and advances the branch safely.
 - `UnifiedSyncEngine` sequences Pull, a fresh scan, Push, and final reporting.
+- `AutoSync` decides when an automatic sync runs and reports what it held back.
 - `ConflictManager` implements reviewed content/delete conflict actions.
 - `StorageManager` owns internal state, payloads, recovery journals, and atomic JSON replacement.
 - `GitHubClient` owns HTTP, endpoint construction, retries, redaction, and Git Data API primitives.
@@ -124,7 +126,7 @@ The classifier compares local and remote entries against that baseline:
 
 Pull fetches and validates remote blobs before writes. Before changing a local file it:
 
-1. checks the path and size policy;
+1. checks the path and size policy, and leaves a note with unsaved text in an open editor for the next sync;
 2. verifies the remote blob's raw SHA;
 3. canonicalizes text or preserves binary bytes;
 4. writes a recovery journal and optional original backup;
@@ -147,10 +149,10 @@ The in-memory `MutationCoordinator` prevents reentrant Pull, Push, Unified Sync,
 Content conflicts are preserved and reviewed in `ConflictResolutionModal`:
 
 - Keep Local revalidates the remote branch/tree and performs a scoped `force: false` push.
-- Use Remote revalidates local content, writes the reviewed remote version, verifies it, and updates the baseline.
+- Use Remote revalidates local content before and after the download, writes the reviewed remote version, verifies it, and updates the baseline.
 - Keep Both keeps the local file and stores a verified remote conflict copy with independent metadata.
 
-Delete conflicts use the same revalidation principle and expose Keep File, Delete File, or Cancel. No conflict is silently resolved by the classifier.
+Delete conflicts use the same revalidation principle and expose Keep File, Delete File, or Cancel. Keep File stops when a local file exists again at the path. Use Remote and Delete File stop when an open editor holds unsaved text. Records from another repository or branch stay on disk and are not listed. No conflict is silently resolved by the classifier.
 
 ## Empty-tree and deletion flow
 
