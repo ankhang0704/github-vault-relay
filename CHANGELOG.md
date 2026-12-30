@@ -10,7 +10,9 @@ Paths and implementation details in older entries are historical release snapsho
 
 ---
 
-## [Unreleased]
+## [1.3.0] - 2026-12-30
+
+**Before you update:** if you changed the repository or branch in 1.2.1 and have not synced since, change it back first. The update marks your saved sync state with the repository that is set at that moment, so the first sync could still treat notes missing there as deleted.
 
 ### Added
 - **Automatic Sync**: An optional setting, off by default and separate on each device, that pulls and pushes when Obsidian opens, returns to the foreground, or 30 seconds after the last change. Deletions wait for a manual sync, and a conflict pauses it.
