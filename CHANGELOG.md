@@ -5,10 +5,16 @@ All notable changes to GitHub Vault Relay will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Current repository evidence is 47 test files and 580 passing tests; every step of `npm run verify` passed locally on 2026-12-30. Test totals in older release entries are historical snapshots from those releases, not current totals.
+Current repository evidence is 47 test files and 584 passing tests; every step of `npm run verify` passed locally on 2026-12-30. Test totals in older release entries are historical snapshots from those releases, not current totals.
 Paths and implementation details in older entries are historical release snapshots; the current internal path is `${app.vault.configDir}/github-vault-relay/`.
 
 ---
+
+## [Unreleased]
+
+### Fixed
+- **Keep File**: Resolving a delete conflict no longer overwrites a note that was created again at the same path after the review.
+- **Use Remote and Delete File**: Neither replaces or removes a note that has unsaved text in an open editor. Use Remote also checks the note after the download, so an edit saved meanwhile is kept.
 
 ## [1.3.0] - 2026-12-30
 

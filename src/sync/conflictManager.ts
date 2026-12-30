@@ -20,6 +20,7 @@ import { prepareContentBytesForPath } from "./canonicalContent";
 import { validatePathSafety } from "./pathSafety";
 import { ensureConfigDirExcluded } from "./pathFilter";
 import { LocalFileStore } from "./localFileStore";
+import { hasUnsavedEditorText } from "./openEditors";
 import {
   acquireMutationLease,
   getActiveMutationLabel,
@@ -39,6 +40,8 @@ export interface ConflictRecord {
   /** Repository and branch the conflict was found in. Missing in records from 1.2.1 and earlier. */
   target?: string;
 }
+
+const UNSAVED_TEXT_MESSAGE = "This note has unsaved text in an open editor. Nothing was changed. Wait a moment, then try again.";
 
 export function isConflictRecord(val: unknown): val is ConflictRecord {
   if (typeof val !== "object" || val === null) return false;
@@ -375,10 +378,24 @@ export class ConflictManager {
     }
   }
 
+  /** Reads the local note, or explains why it may not be replaced. */
+  private async readReviewedNote(record: ConflictRecord): Promise<{ bytes: ArrayBuffer; sha: string } | { message: string }> {
+    if (!(await this.localStore.exists(record.path))) {
+      return { message: "Local file was removed since conflict was reviewed. Aborted to prevent data loss." };
+    }
+    const bytes = await this.localStore.readBinary(record.path);
+    const sha = await calculateCanonicalGitBlobSha(bytes, record.path);
+    if (sha.toLowerCase() !== record.localSha.toLowerCase()) {
+      return { message: "Local file was modified since conflict was reviewed. Aborted to prevent data loss." };
+    }
+    if (hasUnsavedEditorText(this.app, record.path, bytes)) return { message: UNSAVED_TEXT_MESSAGE };
+    return { bytes, sha };
+  }
+
   /**
    * Resolution: Use Remote
    * Remote version safely overwrites the local conflict file.
-   * Pre-write check: verifies current local bytes still match reviewed localSha.
+   * Pre-write check: verifies current local bytes still match reviewed localSha and no editor has unsaved text.
    */
   public async resolveUseRemote(record: ConflictRecord): Promise<{ success: boolean; message: string }> {
     if (this.inFlightResolutions.has(record.path)) {
@@ -408,20 +425,8 @@ export class ConflictManager {
       if (!safety.valid) {
         return { success: false, message: `Conflict path is unsafe: ${safety.reason}` };
       }
-      if (!(await this.localStore.exists(record.path))) {
-        return {
-          success: false,
-          message: "Local file was removed since conflict was reviewed. Aborted to prevent data loss.",
-        };
-      }
-      const currentBytes = await this.localStore.readBinary(record.path);
-      const currentLocalSha = await calculateCanonicalGitBlobSha(currentBytes, record.path);
-      if (currentLocalSha.toLowerCase() !== record.localSha.toLowerCase()) {
-        return {
-          success: false,
-          message: "Local file was modified since conflict was reviewed. Aborted to prevent data loss.",
-        };
-      }
+      const reviewed = await this.readReviewedNote(record);
+      if ("message" in reviewed) return { success: false, message: reviewed.message };
 
       const staleRemoteMessage = await this.revalidateRemoteRecord(record);
       if (staleRemoteMessage) {
@@ -432,6 +437,12 @@ export class ConflictManager {
       const remoteBytes = await this.githubClient.getRawBlobBytes(record.remoteSha);
       const bytes = prepareContentBytesForPath(remoteBytes, record.path);
       const expectedLocalSha = await calculateCanonicalGitBlobSha(bytes, record.path);
+
+      // Check again after the download, so an edit made meanwhile is not overwritten
+      const current = await this.readReviewedNote(record);
+      if ("message" in current) return { success: false, message: current.message };
+      const { bytes: currentBytes, sha: currentLocalSha } = current;
+
       const recoveryJournal = await StorageManager.beginPullWriteRecovery(
         this.app,
         record.path,
@@ -667,6 +678,12 @@ export class ConflictManager {
         const bytes = prepareContentBytesForPath(remoteBytes, record.path);
         const expectedLocalSha = await calculateCanonicalGitBlobSha(bytes, record.path);
 
+        if (await this.localStore.exists(record.path)) {
+          return {
+            success: false,
+            message: "A local file was created at this path since the conflict was reviewed. Nothing was overwritten. Close this window and refresh the dashboard to compare both versions.",
+          };
+        }
         await this.localStore.writeBinary(record.path, bytes.buffer);
 
         if (!(await this.localStore.exists(record.path))) {
@@ -807,6 +824,9 @@ export class ConflictManager {
             success: false,
             message: "Local file was modified since conflict was reviewed. Aborted to prevent data loss.",
           };
+        }
+        if (hasUnsavedEditorText(this.app, record.path, currentBytes)) {
+          return { success: false, message: UNSAVED_TEXT_MESSAGE };
         }
 
         const deleteJournal = await StorageManager.beginDeleteRecovery(
