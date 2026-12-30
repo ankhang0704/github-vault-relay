@@ -11,7 +11,7 @@ import { PullEngine } from "../src/sync/pullEngine";
 import { StorageManager } from "../src/sync/storageManager";
 import { SyncEngine } from "../src/sync/syncEngine";
 import { UnifiedSyncEngine, UnifiedSyncResult } from "../src/sync/unifiedSyncEngine";
-import { FakeGitHub, settings } from "./helpers/fakeGitHub";
+import { FakeGitHub, settings, shaOf } from "./helpers/fakeGitHub";
 
 describe.each([
   ["repository", { repo: "other-notes" }],
@@ -107,6 +107,31 @@ describe.each([
     expect((await manager.resolveUseRemote(record)).success).toBe(true);
     expect(Object.keys((await StorageManager.loadState(app)).files)).toEqual(["a.md"]);
   });
+
+  it("SWITCH-008: a delete conflict of the old target cannot remove a note in the new one", async () => {
+    first.files.delete("b.md");
+    await first.commit("c.md", "note c");
+    await app.vault.adapter.write("b.md", "note b, edited here");
+    const review = async (target: VaultRelaySettings, github: FakeGitHub) => {
+      const client = github.client(target);
+      const manager = new ConflictManager(app, target, client);
+      const report = await new SyncEngine(app, target, client).generatePreview(true);
+      return { manager, records: await manager.syncWithPreviewReport(report) };
+    };
+    const before = await review(settings, first);
+    expect(before.records).toMatchObject([{ path: "b.md", conflictType: "DELETE_REMOTE_LOCAL_MODIFIED" }]);
+
+    await second.put("a.md", "unrelated text in the new target");
+    const after = await review(switched, second);
+    for (const record of after.records) await after.manager.resolveDeleteFile(record);
+    expect((await notes())["b.md"]).toBe("note b, edited here");
+    expect(after.records.map((record) => record.path)).toEqual(["a.md"]);
+
+    // Resolving a conflict here keeps the one that still waits in the first target
+    expect((await after.manager.resolveUseRemote(after.records[0])).success).toBe(true);
+    expect(await after.manager.loadConflictRecords()).toEqual([]);
+    expect((await before.manager.loadConflictRecords()).map((record) => record.path)).toEqual(["b.md"]);
+  });
 });
 
 describe("Baselines from 1.2.1 and earlier", () => {
@@ -143,6 +168,28 @@ describe("Baselines from 1.2.1 and earlier", () => {
     await second.put("readme.md", "already there");
     await new UnifiedSyncEngine(app, other, second.client(other)).executeSync();
     expect(app.vault.getFiles().map((file) => file.path).sort()).toEqual(["a.md", "b.md", "readme.md"]);
+  });
+
+  it("SWITCH-103: a conflict without a recorded repository is not offered, but stays on disk", async () => {
+    const app = new App();
+    const github = new FakeGitHub();
+    await app.vault.adapter.write("a.md", "note a");
+    const legacy = {
+      id: "1_a.md",
+      path: "a.md",
+      localSha: await shaOf("note a"),
+      remoteSha: "",
+      detectedAt: 1,
+      conflictType: "DELETE_REMOTE_LOCAL_MODIFIED",
+    };
+    await StorageManager.saveConflictRecords(app, [legacy]);
+
+    const manager = new ConflictManager(app, settings, github.client());
+    expect(await manager.loadConflictRecords()).toEqual([]);
+    await manager.recordConflict("b.md", "1".repeat(40), "2".repeat(40));
+    expect((await manager.loadConflictRecords()).map((record) => record.path)).toEqual(["b.md"]);
+    const saved: unknown = JSON.parse(await app.vault.adapter.read(StorageManager.getConflictsMetaFilePath(app)));
+    expect(saved).toContainEqual(legacy);
   });
 
   it("SWITCH-102: different letter case in the owner or repository name is the same repository", async () => {
