@@ -8,6 +8,10 @@
 > - `styles.css` Length: 4,222 bytes
 > **Automated baseline:** `npm run verify` PASS on 2026-09-07; 44 test files / 480 passing tests.
 
+## 1.3.0 Release-Gate Physical Sign-Off
+
+On 2026-12-30 the maintainer reported an overall **PASS** in real Obsidian on desktop and iPhone for the 1.3.0 changes, before the version number was raised. Results per scenario, device model, OS build, and timestamps were not supplied, so the rows below keep their status.
+
 ## 1.0.5 Release-Gate Physical Sign-Off
 
 The maintainer reported the following physical acceptance results for the exact 1.0.5 regression recovery build:
