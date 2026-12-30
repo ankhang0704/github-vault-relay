@@ -4,7 +4,7 @@ Vault Relay is a conservative GitHub bridge for Obsidian mobile and desktop. Whe
 
 ## Prerequisites and gates
 
-- Node.js 20.x or 22.x LTS
+- Node.js 22.x or 24.x LTS
 - npm 10+
 
 ```bash
