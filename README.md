@@ -77,7 +77,9 @@ Turn on **Automatic sync** in the plugin settings, separately on each device, af
 
 ## Installation
 
-For a beta or mobile install, use [BRAT](https://github.com/TfTHacker/obsidian-42-brat) with this repository URL:
+In Obsidian, open **Settings → Community plugins → Browse**, search for **GitHub Vault Relay**, then install and enable it. This works on mobile and desktop.
+
+To install directly from the GitHub releases instead, use [BRAT](https://github.com/TfTHacker/obsidian-42-brat) with this repository URL:
 
 `https://github.com/ankhang0704/github-vault-relay`
 

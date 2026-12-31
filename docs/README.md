@@ -1,11 +1,11 @@
 # GitHub Vault Relay Documentation Index
 
-This index points to the current `1.0.6` documentation baseline. Current source, tests, manifest, and `main` take precedence over historical checkpoint notes.
+This index points to the documentation of the current release. The [Project Source of Truth](PROJECT_SOURCE_OF_TRUTH.md#current-identity) names its version. Current source, tests, manifest, and `main` take precedence over historical checkpoint notes.
 
 ---
 
 ## 👤 For Users
-- **[Plugin User Guide & Overview](../README.md)**: Features, installation via BRAT or manual release assets, PAT setup, Unified Sync, and conflict resolution.
+- **[Plugin User Guide & Overview](../README.md)**: Features, installation, PAT setup, Unified Sync, automatic sync, and conflict handling.
 - **[Security Policy & Disclosure](../SECURITY.md)**: Supported versions, credential storage in SecretStorage, network surface, and responsible vulnerability disclosure.
 
 ---
@@ -13,10 +13,10 @@ This index points to the current `1.0.6` documentation baseline. Current source,
 ## 💻 For Engineers & Contributors
 - **[Project Source of Truth](PROJECT_SOURCE_OF_TRUTH.md)**: Current identity, eleven classifier states, baseline semantics, evidence, ownership wording, and closure status.
 - **[Engineering Notes](ENGINEERING_NOTES.md)**: Maintainer study guide explaining Git objects, GitHub APIs, concurrency, conflicts, deletion, recovery, storage, and implementation-backed Q&A.
-- **[System Architecture](ARCHITECTURE.md)**: Current components, Unified Sync sequence, Git object construction, conflict resolution, deletion/move ordering, and recovery lifecycle.
+- **[System Architecture](ARCHITECTURE.md)**: Current components, Unified Sync sequence, automatic sync, Git object construction, conflict resolution, deletion/move ordering, and recovery lifecycle.
 - **[Manual Test Matrix](MANUAL_TEST_MATRIX.md)**: Real Windows/iOS acceptance protocol, including the release-gate sign-off and remaining row-level status.
 - **[Contributing Guidelines](../CONTRIBUTING.md)**: Development prerequisites, quality gate commands (`npm run verify`), safety invariants, and AI-assisted development policy.
-- **[Changelog](../CHANGELOG.md)**: Chronological release history through `1.0.6`; older test totals are historical snapshots.
+- **[Changelog](../CHANGELOG.md)**: Chronological release history; older test totals are historical snapshots.
 
 ---
 
