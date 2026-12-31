@@ -21,7 +21,8 @@ Open on the maintainer's side:
 - 1.3.1 (2026-12-30): #41 keeps newer local text when a conflict is resolved
   (`src/sync/conflictManager.ts`). #42 moved CI to Node 22 and 24. #43 moved Vitest to 4.1.12.
 - #45 refreshed the reference docs for 1.3.1 and added Track D to the manual test matrix.
-- This note is untracked on purpose: #31 removed `.agents/` from the public repository.
+- This note is tracked and public by the maintainer's decision (2026-12-31). #31 removed only the agent
+  skills from `.agents/`. Keep credentials and private data out of this file.
 
 ## Decisions and blockers
 
